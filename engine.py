@@ -234,6 +234,7 @@ class RGBEngine:
         self.ram_balance: Dict[str, List[float]] = {}
         self.zone_sizes: Dict[str, int] = {}
         self.audio_exclude_devices: List[str] = ["arctis"]
+        self.ble_enabled: bool = False
 
         self.actual_fps: float = 0.0
         self.latest_preview: Dict[str, Any] = {"zones": [], "cpu": 0.0, "ram": 0.0, "gpu_temp": None}
@@ -270,6 +271,7 @@ class RGBEngine:
             self.zone_sizes = dict(data.get("zone_sizes", {}))
             if "audio_exclude_devices" in data:
                 self.audio_exclude_devices = list(data["audio_exclude_devices"])
+            self.ble_enabled = bool(data.get("ble_enabled", False))
         except Exception:
             pass
 
@@ -288,6 +290,7 @@ class RGBEngine:
                 "ram_balance": self.ram_balance,
                 "zone_sizes": self.zone_sizes,
                 "audio_exclude_devices": self.audio_exclude_devices,
+                "ble_enabled": self.ble_enabled,
             }
             CONFIG_PATH.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -744,7 +747,8 @@ class RGBEngine:
         self.audio.start()
         self.telemetry.start()
         self.screen.start()
-        self.ble.start()
+        if self.ble_enabled:
+            self.ble.start()
         self._render_thread = threading.Thread(target=self._render_loop, daemon=True, name="rgb-render")
         self._render_thread.start()
 
