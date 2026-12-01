@@ -4,14 +4,14 @@ from color_utils import clamp, hex_to_rgb, lerp_rgb, scale
 
 META = {
     "id": "system_pulse",
-    "name": "Пульс системы (CPU/RAM)",
-    "description": "Реагирует на реальную нагрузку процессора и памяти в реальном времени",
+    "name": "System Pulse (CPU/RAM)",
+    "description": "Reacts to live CPU and RAM usage in real time",
     "params": [
-        {"key": "idle_color", "label": "Цвет в простое", "type": "color", "default": "#00e6a8"},
-        {"key": "mid_color", "label": "Средняя нагрузка", "type": "color", "default": "#ffae00"},
-        {"key": "hot_color", "label": "Высокая нагрузка", "type": "color", "default": "#ff1e42"},
-        {"key": "ram_meter", "label": "Шкала загрузки ОЗУ на плашках", "type": "toggle", "default": True},
-        {"key": "pulse", "label": "Пульсация от CPU", "type": "toggle", "default": True},
+        {"key": "idle_color", "label": "Idle Color", "type": "color", "default": "#00e6a8"},
+        {"key": "mid_color", "label": "Medium Load", "type": "color", "default": "#ffae00"},
+        {"key": "hot_color", "label": "High Load", "type": "color", "default": "#ff1e42"},
+        {"key": "ram_meter", "label": "RAM Usage Bar on DIMMs", "type": "toggle", "default": True},
+        {"key": "pulse", "label": "CPU Load Pulse", "type": "toggle", "default": True},
     ],
 }
 

@@ -3,15 +3,15 @@ from color_utils import add_rgb, hex_to_rgb, scale
 
 META = {
     "id": "comet",
-    "name": "Комета",
-    "description": "Бегущий импульс с плавным затухающим хвостом по всем светодиодам",
+    "name": "Comet",
+    "description": "Racing light pulse with a smooth fading tail across all LEDs",
     "params": [
-        {"key": "head_color", "label": "Цвет кометы", "type": "color", "default": "#00f7ff"},
-        {"key": "bg_color", "label": "Фон", "type": "color", "default": "#0d0424"},
-        {"key": "speed", "label": "Скорость", "type": "range", "min": 0.1, "max": 3.0, "step": 0.05, "default": 0.7},
-        {"key": "tail", "label": "Длина хвоста", "type": "range", "min": 0.08, "max": 0.85, "step": 0.02, "default": 0.35},
-        {"key": "count", "label": "Кол-во комет", "type": "range", "min": 1, "max": 4, "step": 1, "default": 2},
-        {"key": "bounce", "label": "Отскок (туда-обратно)", "type": "toggle", "default": False},
+        {"key": "head_color", "label": "Comet Color", "type": "color", "default": "#00f7ff"},
+        {"key": "bg_color", "label": "Background", "type": "color", "default": "#0d0424"},
+        {"key": "speed", "label": "Speed", "type": "range", "min": 0.1, "max": 3.0, "step": 0.05, "default": 0.7},
+        {"key": "tail", "label": "Tail Length", "type": "range", "min": 0.08, "max": 0.85, "step": 0.02, "default": 0.35},
+        {"key": "count", "label": "Comet Count", "type": "range", "min": 1, "max": 4, "step": 1, "default": 2},
+        {"key": "bounce", "label": "Bounce (Back & Forth)", "type": "toggle", "default": False},
     ],
 }
 

@@ -3,23 +3,23 @@ from color_utils import hsv
 
 META = {
     "id": "calibrator",
-    "name": "Калибровка диодов (D_LED)",
-    "description": "Помогает точно посчитать светодиоды на кулерах и определить порядок подключения",
+    "name": "LED Calibrator (D_LED)",
+    "description": "Helps count exact LEDs on fans and verify wiring order",
     "params": [
         {
             "key": "mode",
-            "label": "Режим теста",
+            "label": "Test Mode",
             "type": "select",
             "options": [
-                {"value": "blocks", "label": "Цветные блоки (по N диодов)"},
-                {"value": "single", "label": "Один светодиод по номеру"},
-                {"value": "runner", "label": "Бегущая точка (по 1 диоду)"},
+                {"value": "blocks", "label": "Color Blocks (per N LEDs)"},
+                {"value": "single", "label": "Single LED by Index"},
+                {"value": "runner", "label": "Running Dot (1 LED)"},
             ],
             "default": "blocks",
         },
-        {"key": "block_size", "label": "Размер блока (диодов)", "type": "range", "min": 4, "max": 24, "step": 1, "default": 8},
-        {"key": "led_index", "label": "Номер диода (для режима 'Один')", "type": "range", "min": 0, "max": 120, "step": 1, "default": 0},
-        {"key": "only_fans", "label": "Подсвечивать только D_LED / кулеры", "type": "toggle", "default": True},
+        {"key": "block_size", "label": "Block Size (LEDs)", "type": "range", "min": 4, "max": 24, "step": 1, "default": 8},
+        {"key": "led_index", "label": "LED Index (Single mode)", "type": "range", "min": 0, "max": 120, "step": 1, "default": 0},
+        {"key": "only_fans", "label": "Highlight D_LED / Fans Only", "type": "toggle", "default": True},
     ],
 }
 

@@ -3,12 +3,12 @@ from color_utils import hex_to_rgb, lerp_rgb
 
 META = {
     "id": "solid",
-    "name": "Статика / Два тона",
-    "description": "Ровный свет — можно задать отдельные цвета для ОЗУ и кулеров",
+    "name": "Solid / Two-Tone",
+    "description": "Clean static lighting with independent colors for RAM and fans",
     "params": [
-        {"key": "ram_color", "label": "Цвет ОЗУ", "type": "color", "default": "#00d4ff"},
-        {"key": "fans_color", "label": "Цвет кулеров", "type": "color", "default": "#ff2a85"},
-        {"key": "gradient_ram", "label": "Градиент по плашкам ОЗУ", "type": "toggle", "default": False},
+        {"key": "ram_color", "label": "RAM Color", "type": "color", "default": "#00d4ff"},
+        {"key": "fans_color", "label": "Fans Color", "type": "color", "default": "#ff2a85"},
+        {"key": "gradient_ram", "label": "RAM Gradient", "type": "toggle", "default": False},
     ],
 }
 

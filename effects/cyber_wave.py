@@ -4,16 +4,16 @@ from color_utils import hex_to_rgb, sample_gradient
 
 META = {
     "id": "cyber_wave",
-    "name": "Кибер-волна",
-    "description": "Плавная волна по палитре из 3 цветов через ОЗУ и вентиляторы",
+    "name": "Cyber Wave",
+    "description": "Smooth 3-color palette wave flowing across RAM and fans",
     "params": [
-        {"key": "color1", "label": "Цвет 1", "type": "color", "default": "#00f0ff"},
-        {"key": "color2", "label": "Цвет 2", "type": "color", "default": "#9d00ff"},
-        {"key": "color3", "label": "Цвет 3", "type": "color", "default": "#ff006e"},
-        {"key": "speed", "label": "Скорость", "type": "range", "min": 0.05, "max": 2.5, "step": 0.05, "default": 0.45},
-        {"key": "density", "label": "Плотность волны", "type": "range", "min": 0.2, "max": 3.0, "step": 0.1, "default": 1.0},
-        {"key": "ram_offset", "label": "Сдвиг фазы ОЗУ", "type": "range", "min": 0.0, "max": 1.0, "step": 0.05, "default": 0.25},
-        {"key": "reverse", "label": "Обратное направление", "type": "toggle", "default": False},
+        {"key": "color1", "label": "Color 1", "type": "color", "default": "#00f0ff"},
+        {"key": "color2", "label": "Color 2", "type": "color", "default": "#9d00ff"},
+        {"key": "color3", "label": "Color 3", "type": "color", "default": "#ff006e"},
+        {"key": "speed", "label": "Speed", "type": "range", "min": 0.05, "max": 2.5, "step": 0.05, "default": 0.45},
+        {"key": "density", "label": "Wave Density", "type": "range", "min": 0.2, "max": 3.0, "step": 0.1, "default": 1.0},
+        {"key": "ram_offset", "label": "RAM Phase Offset", "type": "range", "min": 0.0, "max": 1.0, "step": 0.05, "default": 0.25},
+        {"key": "reverse", "label": "Reverse Direction", "type": "toggle", "default": False},
     ],
 }
 

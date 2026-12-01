@@ -4,13 +4,13 @@ from color_utils import add_rgb, hex_to_rgb, scale
 
 META = {
     "id": "sparkle",
-    "name": "Звёздная пыль",
-    "description": "Спокойный фон с мягко вспыхивающими и гаснущими искрами",
+    "name": "Stardust",
+    "description": "Calm ambient glow with gently twinkling sparks",
     "params": [
-        {"key": "base_color", "label": "Фоновый цвет", "type": "color", "default": "#101838"},
-        {"key": "spark_color", "label": "Цвет искр", "type": "color", "default": "#b8f3ff"},
-        {"key": "density", "label": "Частота искр", "type": "range", "min": 0.1, "max": 3.0, "step": 0.1, "default": 1.0},
-        {"key": "decay", "label": "Плавность затухания", "type": "range", "min": 0.5, "max": 5.0, "step": 0.1, "default": 2.0},
+        {"key": "base_color", "label": "Base Color", "type": "color", "default": "#101838"},
+        {"key": "spark_color", "label": "Spark Color", "type": "color", "default": "#b8f3ff"},
+        {"key": "density", "label": "Spark Density", "type": "range", "min": 0.1, "max": 3.0, "step": 0.1, "default": 1.0},
+        {"key": "decay", "label": "Fade Smoothness", "type": "range", "min": 0.5, "max": 5.0, "step": 0.1, "default": 2.0},
     ],
 }
 

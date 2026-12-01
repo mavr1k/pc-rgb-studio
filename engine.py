@@ -69,7 +69,7 @@ class LoadedEffect:
 DEFAULT_PRESETS = [
     {
         "id": "cyberpunk",
-        "name": "Киберпанк",
+        "name": "Cyberpunk",
         "effect": "cyber_wave",
         "brightness": 0.85,
         "params": {
@@ -84,7 +84,7 @@ DEFAULT_PRESETS = [
     },
     {
         "id": "aurora",
-        "name": "Северное сияние",
+        "name": "Aurora",
         "effect": "plasma",
         "brightness": 0.8,
         "params": {
@@ -98,7 +98,7 @@ DEFAULT_PRESETS = [
     },
     {
         "id": "warm_amber",
-        "name": "Тёплый уют",
+        "name": "Warm Amber",
         "effect": "breathing",
         "brightness": 0.65,
         "params": {
@@ -111,7 +111,7 @@ DEFAULT_PRESETS = [
     },
     {
         "id": "ice_comet",
-        "name": "Ледяная комета",
+        "name": "Ice Comet",
         "effect": "comet",
         "brightness": 0.85,
         "params": {
@@ -125,7 +125,7 @@ DEFAULT_PRESETS = [
     },
     {
         "id": "telemetry",
-        "name": "Нагрузка CPU/RAM",
+        "name": "CPU/RAM Load",
         "effect": "system_pulse",
         "brightness": 0.8,
         "params": {
@@ -138,7 +138,7 @@ DEFAULT_PRESETS = [
     },
     {
         "id": "night_stars",
-        "name": "Ночной космос",
+        "name": "Night Sky",
         "effect": "sparkle",
         "brightness": 0.45,
         "params": {
@@ -632,7 +632,7 @@ class RGBEngine:
                         {
                             "index": 0,
                             "key": f"{GB_DIRECT_DEV_IDX}:0",
-                            "name": "D_LED1 (Корпус / кулеры)",
+                            "name": "D_LED1 (Case Fans)",
                             "role": "fans",
                             "leds_count": s1,
                             "leds_min": 1,
@@ -642,7 +642,7 @@ class RGBEngine:
                         {
                             "index": 1,
                             "key": f"{GB_DIRECT_DEV_IDX}:1",
-                            "name": "D_LED2 (Кулер проца)",
+                            "name": "D_LED2 (CPU Cooler)",
                             "role": "cooler",
                             "leds_count": s2,
                             "leds_min": 1,
@@ -752,7 +752,7 @@ class RGBEngine:
                     zone_idx=0,
                     device_name=GB_DIRECT_NAME,
                     device_type="Motherboard",
-                    name="D_LED1 (Корпус)",
+                    name="D_LED1 (Case Fans)",
                     role="fans",
                     count=s1,
                     led_offset=0,
@@ -765,7 +765,7 @@ class RGBEngine:
                     zone_idx=1,
                     device_name=GB_DIRECT_NAME,
                     device_type="Motherboard",
-                    name="D_LED2 (Кулер CPU)",
+                    name="D_LED2 (CPU Cooler)",
                     role="cooler",
                     count=s2,
                     led_offset=s1,

@@ -1,22 +1,22 @@
 # PC-RGB Studio
 
-Локальный движок и веб-дашборд для управления всей подсветкой ПК без конфликтов между фирменными утилитами.
+Local RGB lighting engine and web dashboard for unified PC lighting control without vendor software conflicts.
 
-## Возможности
-- **Единый центр управления** через OpenRGB SDK (ОЗУ Kingston Fury DDR5, монитор MSI) + прямой нативный USB HID-драйвер для контроллера Gigabyte `IT5701/IT5702` (`D_LED1` + `D_LED2` до 60 FPS).
-- **Живой веб-дашборд** на `http://127.0.0.1:18765` с WebSocket-превью всех светодиодов, пресетами и телеметрией CPU/RAM.
-- **Hot-Reload эффектов:** каждый эффект — отдельный Python-файл в `effects/`. Изменения подхватываются на лету за ~1 секунду.
-- **Светомузыка (`audio_beat.py`):** реагирует на громкость всех активных каналов вывода Windows (включая каналы SteelSeries Sonar) через Core Audio `IAudioMeterInformation`.
-- **Фоновый автозапуск Windows** через Планировщик заданий (`install_autostart.ps1`, без окна консоли).
+## Features
+- **Unified Control:** Combines OpenRGB SDK (Kingston Fury DDR5 RAM, MSI Monitor) with a native Windows USB HID driver for Gigabyte `IT5701/IT5702` (`D_LED1` + `D_LED2` at 60 FPS).
+- **Live Web Dashboard:** Runs on `http://127.0.0.1:18765` with real-time WebSocket LED preview, presets, CPU/RAM telemetry, and **EN / UA** localization.
+- **Hot-Reload Effects:** One Python file per effect inside `effects/`. Edits are picked up automatically within ~1 second.
+- **Audio Visualizer (`audio_beat.py`):** Captures peak playback volume across all active Windows audio channels (including SteelSeries Sonar virtual channels) via Core Audio `IAudioMeterInformation`.
+- **Background Auto-Start:** Registers a silent Windows Scheduled Task (`install_autostart.ps1`) with no console window.
 
-## Быстрый старт
+## Quick Start
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\pip.exe install -r requirements.txt
 .\start.ps1
 ```
 
-Для автозапуска при входе в Windows:
+To enable background auto-start on Windows logon:
 ```powershell
 .\install_autostart.ps1
 ```

@@ -4,15 +4,15 @@ from color_utils import hex_to_rgb, sample_gradient
 
 META = {
     "id": "plasma",
-    "name": "Северное сияние",
-    "description": "Живые переливы плазмы из наложенных синусоид",
+    "name": "Aurora Plasma",
+    "description": "Organic aurora flow built from layered sine waves",
     "params": [
-        {"key": "color1", "label": "Цвет 1", "type": "color", "default": "#00ff9d"},
-        {"key": "color2", "label": "Цвет 2", "type": "color", "default": "#0088ff"},
-        {"key": "color3", "label": "Цвет 3", "type": "color", "default": "#8b1dff"},
-        {"key": "color4", "label": "Цвет 4", "type": "color", "default": "#0a1633"},
-        {"key": "speed", "label": "Скорость", "type": "range", "min": 0.1, "max": 2.5, "step": 0.05, "default": 0.65},
-        {"key": "scale", "label": "Масштаб", "type": "range", "min": 0.5, "max": 4.0, "step": 0.1, "default": 1.6},
+        {"key": "color1", "label": "Color 1", "type": "color", "default": "#00ff9d"},
+        {"key": "color2", "label": "Color 2", "type": "color", "default": "#0088ff"},
+        {"key": "color3", "label": "Color 3", "type": "color", "default": "#8b1dff"},
+        {"key": "color4", "label": "Color 4", "type": "color", "default": "#0a1633"},
+        {"key": "speed", "label": "Speed", "type": "range", "min": 0.1, "max": 2.5, "step": 0.05, "default": 0.65},
+        {"key": "scale", "label": "Scale", "type": "range", "min": 0.5, "max": 4.0, "step": 0.1, "default": 1.6},
     ],
 }
 

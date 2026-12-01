@@ -4,14 +4,14 @@ from color_utils import hex_to_rgb, lerp_rgb, scale
 
 META = {
     "id": "breathing",
-    "name": "Дыхание",
-    "description": "Мягкая пульсация с переходом между двумя цветами и сдвигом фазы",
+    "name": "Breathing",
+    "description": "Smooth pulsing glow with two-color blend and optional phase split",
     "params": [
-        {"key": "color1", "label": "Основной цвет", "type": "color", "default": "#00e5ff"},
-        {"key": "color2", "label": "Второй цвет", "type": "color", "default": "#6c2bd9"},
-        {"key": "speed", "label": "Темп дыхания", "type": "range", "min": 0.1, "max": 2.0, "step": 0.05, "default": 0.45},
-        {"key": "min_level", "label": "Мин. яркость", "type": "range", "min": 0.0, "max": 0.6, "step": 0.05, "default": 0.12},
-        {"key": "phase_split", "label": "Противофаза ОЗУ / Кулеры", "type": "toggle", "default": True},
+        {"key": "color1", "label": "Primary Color", "type": "color", "default": "#00e5ff"},
+        {"key": "color2", "label": "Secondary Color", "type": "color", "default": "#6c2bd9"},
+        {"key": "speed", "label": "Breathing Speed", "type": "range", "min": 0.1, "max": 2.0, "step": 0.05, "default": 0.45},
+        {"key": "min_level", "label": "Min Brightness", "type": "range", "min": 0.0, "max": 0.6, "step": 0.05, "default": 0.12},
+        {"key": "phase_split", "label": "Split Phase (RAM / Fans)", "type": "toggle", "default": True},
     ],
 }
 

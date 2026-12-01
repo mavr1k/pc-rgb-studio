@@ -2,8 +2,228 @@ let appState = null;
 let previewSocket = null;
 let paramTimers = {};
 let resizeTimers = {};
+let lang = localStorage.getItem("pcrgb_lang") || "en";
 
 const $ = (id) => document.getElementById(id);
+
+const I18N = {
+  en: {
+    subtitle: "OpenRGB SDK · Hot-Reload Effect Engine",
+    connOk: "OpenRGB: connected",
+    connErr: "OpenRGB: disconnected",
+    reloadBtn: "↻ Reload Effects",
+    powerOn: "● Light ON",
+    powerOff: "○ Light OFF",
+    previewTitle: "Live Case Preview",
+    loadingZones: "Loading zones…",
+    presetsTitle: "Presets",
+    presetPlaceholder: "New preset name…",
+    savePreset: "+ Save Current",
+    delPreset: "Delete preset",
+    masterTitle: "Master Control",
+    brightnessLabel: "Global Brightness",
+    effectsTitle: "Effects",
+    paramsTitlePrefix: "Parameters",
+    devicesTitle: "Devices & Zones",
+    reconnectBtn: "Reconnect",
+    noDevices: "No OpenRGB devices detected",
+    toggleDevice: "Enable / disable device",
+    advSettings: "Advanced (mode / balance)",
+    ctrlMode: "Controller Mode",
+    directMode: "Direct (PC-RGB effects)",
+    hwModePrefix: "Hardware (60+ FPS)",
+    hwColorTitle: "Hardware mode color",
+    colorBalPrefix: "Color balance",
+    zonesSummary: (z, l) => `${z} zones · ${l} active LEDs`,
+    tipTitle: "Vibe-Coding Tip",
+    tip1: 'All animations live in <code class="mono">effects/</code> — one Python file per effect. Changes are hot-reloaded automatically within a second (or click <strong>Reload Effects</strong>).',
+    tip2: 'If fans light up partially or skip LEDs, adjust the <strong>D_LED</strong> zone size above and use the <strong>LED Calibrator</strong> effect.',
+    langToggle: "UA",
+  },
+  ua: {
+    subtitle: "OpenRGB SDK · Hot-Reload рушій ефектів",
+    connOk: "OpenRGB: підключено",
+    connErr: "OpenRGB: немає зв'язку",
+    reloadBtn: "↻ Оновити ефекти",
+    powerOn: "● Світло УВІМК",
+    powerOff: "○ Світло ВИМК",
+    previewTitle: "Живий передперегляд корпусу",
+    loadingZones: "Завантаження зон…",
+    presetsTitle: "Пресети",
+    presetPlaceholder: "Назва нового пресету…",
+    savePreset: "+ Зберегти поточний",
+    delPreset: "Видалити пресет",
+    masterTitle: "Майстер-контроль",
+    brightnessLabel: "Загальна яскравість",
+    effectsTitle: "Ефекти",
+    paramsTitlePrefix: "Параметри",
+    devicesTitle: "Пристрої та зони",
+    reconnectBtn: "Перепідключити",
+    noDevices: "Пристрої OpenRGB не знайдено",
+    toggleDevice: "Увімкнути / вимкнути пристрій",
+    advSettings: "Дод. налаштування (режим / баланс)",
+    ctrlMode: "Режим контролера",
+    directMode: "Direct (ефекти PC-RGB)",
+    hwModePrefix: "Апаратний (60+ FPS)",
+    hwColorTitle: "Колір апаратного режиму",
+    colorBalPrefix: "Баланс кольору",
+    zonesSummary: (z, l) => `${z} зон · ${l} активних LED`,
+    tipTitle: "Підказка для вайбкодингу",
+    tip1: 'Усі анімації лежать у <code class="mono">effects/</code> — по одному Python-файлу на ефект. Зміни підхоплюються автоматично за секунду (або кнопкою <strong>Оновити ефекти</strong>).',
+    tip2: 'Якщо на кулерах світиться не вся стрічка чи є зайві діоди — змініть розмір зони <strong>D_LED</strong> вище та увімкніть <strong>Калібрування діодів</strong>.',
+    langToggle: "EN",
+  },
+};
+
+const UA_EFFECTS = {
+  cyber_wave: {
+    name: "Кібер-хвиля",
+    desc: "Плавна хвиля за палітрою з 3 кольорів через ОЗП і вентилятори",
+    params: {
+      color1: "Колір 1", color2: "Колір 2", color3: "Колір 3",
+      speed: "Швидкість", density: "Щільність хвилі",
+      ram_offset: "Зсув фази ОЗП", reverse: "Зворотний напрямок",
+    },
+  },
+  solid: {
+    name: "Статика / Два тони",
+    desc: "Рівне світло — окремі кольори для ОЗП та кулерів",
+    params: { ram_color: "Колір ОЗП", fans_color: "Колір кулерів", gradient_ram: "Градієнт на планках ОЗП" },
+  },
+  breathing: {
+    name: "Дихання",
+    desc: "М'яка пульсація з переходом між двома кольорами та зсувом фази",
+    params: {
+      color1: "Основний колір", color2: "Другий колір", speed: "Темп дихання",
+      min_level: "Мін. яскравість", phase_split: "Протифаза ОЗП / Кулери",
+    },
+  },
+  plasma: {
+    name: "Північне сяйво",
+    desc: "Живі переливи плазми з накладених синусоїд",
+    params: {
+      color1: "Колір 1", color2: "Колір 2", color3: "Колір 3", color4: "Колір 4",
+      speed: "Швидкість", scale: "Масштаб",
+    },
+  },
+  comet: {
+    name: "Комета",
+    desc: "Імпульс, що біжить з плавним згасаючим хвостом по всіх діодах",
+    params: {
+      head_color: "Колір комети", bg_color: "Фон", speed: "Швидкість",
+      tail: "Довжина хвоста", count: "К-сть комет", bounce: "Відскік (туди-назад)",
+    },
+  },
+  sparkle: {
+    name: "Зоряний пил",
+    desc: "Спокійний фон із м'яко спалахуючими іскрами",
+    params: { base_color: "Фоновий колір", spark_color: "Колір іскор", density: "Частота іскор", decay: "Плавність згасання" },
+  },
+  system_pulse: {
+    name: "Пульс системи (CPU/RAM)",
+    desc: "Реагує на реальне навантаження процесора та пам'яті",
+    params: {
+      idle_color: "Колір у простої", mid_color: "Середнє навантаження", hot_color: "Високе навантаження",
+      ram_meter: "Шкала ОЗП на планках", pulse: "Пульсація від CPU",
+    },
+  },
+  calibrator: {
+    name: "Калібрування діодів (D_LED)",
+    desc: "Допомагає порахувати діоди на кулерах і перевірити порядок підключення",
+    params: {
+      mode: "Режим тесту", block_size: "Розмір блоку (діодів)",
+      led_index: "Номер діода (режим 'Один')", only_fans: "Підсвічувати лише D_LED / кулери",
+    },
+    options: {
+      blocks: "Кольорові блоки (по N діодів)",
+      single: "Один світлодіод за номером",
+      runner: "Точка, що біжить (1 діод)",
+    },
+  },
+  audio_beat: {
+    name: "Світломузика (Звук ПК)",
+    desc: "Реагує на реальну гучність виводу Windows (музика, ігри, відео)",
+    params: {
+      mode: "Режим (кулери)", color_low: "Колір (тихо)", color_mid: "Колір (середньо)",
+      color_peak: "Колір (пік / біт)", bg_level: "Фонова підсвітка", gain: "Чутливість",
+      decay: "Плавність спаду", ram_eq: "Еквалайзер на ОЗП (Peak Hold)",
+      ram_flip: "Перевернути шкалу ОЗП", monitor_mode: "Режим монітора (MSI)",
+    },
+    options: {
+      vinyl_spin: "Обертання в ритм (живе кільце)",
+      bass_bloom: "Перелив + пульс на бітах",
+      dual_arc: "Круговий (дві дуги по колу)",
+      ring_eq: "Круговий (по колу + Peak Hold)",
+      center_pulse: "Хвиля з центру",
+      beat_flash: "Біт-спалах + фон",
+      center_eq: "Симетричний еквалайзер (з центру)",
+      vu_eq: "Шкала еквалайзера (від краю)",
+      follow_fans: "Як кулери",
+    },
+  },
+};
+
+const UA_PRESETS = {
+  cyberpunk: "Кіберпанк",
+  aurora: "Північне сяйво",
+  warm_amber: "Теплий затишок",
+  ice_comet: "Крижана комета",
+  telemetry: "Навантаження CPU/RAM",
+  night_stars: "Нічний космос",
+};
+
+const UA_ZONES = {
+  "D_LED1 (Case Fans)": "D_LED1 (Корпус / кулери)",
+  "D_LED2 (CPU Cooler)": "D_LED2 (Кулер проца)",
+};
+
+function t(key) {
+  return (I18N[lang] || I18N.en)[key];
+}
+
+function trZone(name) {
+  if (lang === "ua" && UA_ZONES[name]) return UA_ZONES[name];
+  return name;
+}
+
+function trEffect(eff) {
+  if (lang !== "ua" || !UA_EFFECTS[eff.id]) return eff;
+  const u = UA_EFFECTS[eff.id];
+  return {
+    ...eff,
+    name: u.name || eff.name,
+    description: u.desc || eff.description,
+    params: eff.params.map((p) => {
+      const lbl = (u.params && u.params[p.key]) || p.label;
+      const opts = p.options
+        ? p.options.map((o) => ({
+            value: o.value,
+            label: (u.options && u.options[o.value]) || o.label,
+          }))
+        : undefined;
+      return { ...p, label: lbl, options: opts };
+    }),
+  };
+}
+
+function applyStaticTranslations() {
+  document.documentElement.lang = lang === "ua" ? "uk" : "en";
+  $("subtitleText").textContent = t("subtitle");
+  $("langBtn").textContent = t("langToggle");
+  $("reloadBtn").textContent = t("reloadBtn");
+  $("previewTitle").textContent = t("previewTitle");
+  $("presetsTitle").textContent = t("presetsTitle");
+  $("presetNameInput").placeholder = t("presetPlaceholder");
+  $("savePresetBtn").textContent = t("savePreset");
+  $("masterTitle").textContent = t("masterTitle");
+  $("brightnessLabel").textContent = t("brightnessLabel");
+  $("effectsTitle").textContent = t("effectsTitle");
+  $("devicesTitle").textContent = t("devicesTitle");
+  $("reconnectBtn").textContent = t("reconnectBtn");
+  $("tipTitle").textContent = t("tipTitle");
+  $("tipBody1").innerHTML = t("tip1");
+  $("tipBody2").innerHTML = t("tip2");
+}
 
 async function api(path, method = "GET", body = null) {
   const opts = { method, headers: {} };
@@ -22,10 +242,10 @@ async function api(path, method = "GET", body = null) {
 function renderHeader(s) {
   const pill = $("connPill");
   if (s.connected) {
-    pill.textContent = "OpenRGB: подключён";
+    pill.textContent = t("connOk");
     pill.className = "pill ok";
   } else {
-    pill.textContent = "OpenRGB: нет связи";
+    pill.textContent = t("connErr");
     pill.className = "pill err";
   }
 
@@ -35,10 +255,10 @@ function renderHeader(s) {
 
   const pbtn = $("powerBtn");
   if (s.power) {
-    pbtn.textContent = "● Свет ВКЛ";
+    pbtn.textContent = t("powerOn");
     pbtn.className = "btn power on";
   } else {
-    pbtn.textContent = "○ Свет ВЫКЛ";
+    pbtn.textContent = t("powerOff");
     pbtn.className = "btn power off";
   }
 
@@ -62,7 +282,8 @@ function renderPresets(s) {
   for (const p of s.presets) {
     const chip = document.createElement("div");
     chip.className = "preset-chip";
-    chip.innerHTML = `<span>${escapeHtml(p.name)}</span>`;
+    const pName = lang === "ua" && UA_PRESETS[p.id] ? UA_PRESETS[p.id] : p.name;
+    chip.innerHTML = `<span>${escapeHtml(pName)}</span>`;
     chip.addEventListener("click", async () => {
       appState = await api(`/api/presets/${encodeURIComponent(p.id)}/apply`, "POST");
       renderAll();
@@ -70,7 +291,7 @@ function renderPresets(s) {
 
     const del = document.createElement("button");
     del.className = "preset-del";
-    del.title = "Удалить пресет";
+    del.title = t("delPreset");
     del.textContent = "×";
     del.addEventListener("click", async (ev) => {
       ev.stopPropagation();
@@ -85,7 +306,8 @@ function renderPresets(s) {
 function renderEffects(s) {
   const grid = $("effectsGrid");
   grid.innerHTML = "";
-  for (const eff of s.effects) {
+  for (const rawEff of s.effects) {
+    const eff = trEffect(rawEff);
     const card = document.createElement("div");
     card.className = "effect-card" + (eff.id === s.active_effect ? " active" : "");
     card.innerHTML = `
@@ -101,12 +323,13 @@ function renderEffects(s) {
 }
 
 function renderParams(s) {
-  const eff = s.effects.find((e) => e.id === s.active_effect);
+  const rawEff = s.effects.find((e) => e.id === s.active_effect);
   const grid = $("paramsGrid");
   grid.innerHTML = "";
-  if (!eff) return;
+  if (!rawEff) return;
+  const eff = trEffect(rawEff);
 
-  $("paramsTitle").textContent = `Параметры: ${eff.name}`;
+  $("paramsTitle").textContent = `${t("paramsTitlePrefix")}: ${eff.name}`;
   $("paramsDesc").textContent = eff.description || "";
   $("paramsFile").textContent = `effects/${eff.file}`;
 
@@ -131,7 +354,7 @@ function renderParams(s) {
         badge.textContent = v;
         colorIn.value = v;
         textIn.value = v;
-        eff.values[p.key] = v;
+        rawEff.values[p.key] = v;
         pushParam(eff.id, p.key, v);
       };
       colorIn.addEventListener("input", () => update(colorIn.value));
@@ -148,7 +371,7 @@ function renderParams(s) {
       slider.addEventListener("input", () => {
         const num = Number(slider.value);
         badge.textContent = num;
-        eff.values[p.key] = num;
+        rawEff.values[p.key] = num;
         pushParam(eff.id, p.key, num);
       });
     } else if (p.type === "toggle") {
@@ -160,7 +383,7 @@ function renderParams(s) {
       `;
       const chk = item.querySelector('input[type="checkbox"]');
       chk.addEventListener("change", () => {
-        eff.values[p.key] = chk.checked;
+        rawEff.values[p.key] = chk.checked;
         pushParam(eff.id, p.key, chk.checked, true);
       });
     } else if (p.type === "select") {
@@ -177,7 +400,7 @@ function renderParams(s) {
       `;
       const sel = item.querySelector("select");
       sel.addEventListener("change", () => {
-        eff.values[p.key] = sel.value;
+        rawEff.values[p.key] = sel.value;
         pushParam(eff.id, p.key, sel.value, true);
       });
     }
@@ -190,7 +413,7 @@ function renderDevices(s) {
   const list = $("devicesList");
   list.innerHTML = "";
   if (!s.devices.length) {
-    list.innerHTML = `<div class="muted">Нет обнаруженных устройств OpenRGB</div>`;
+    list.innerHTML = `<div class="muted">${escapeHtml(t("noDevices"))}</div>`;
     return;
   }
 
@@ -205,7 +428,7 @@ function renderDevices(s) {
         <div class="device-name">${escapeHtml(dev.name)}</div>
         <div class="device-meta">${escapeHtml(dev.type)} · ${dev.led_count} LED${dev.is_smbus ? " · SMBus" : " · HID"}</div>
       </div>
-      <input type="checkbox" class="switch" ${dev.enabled ? "checked" : ""} title="Включить/выключить устройство" />
+      <input type="checkbox" class="switch" ${dev.enabled ? "checked" : ""} title="${escapeHtml(t("toggleDevice"))}" />
     `;
     const metaEl = head.querySelector(".device-meta");
     head.querySelector("input").addEventListener("change", async (e) => {
@@ -227,15 +450,15 @@ function renderDevices(s) {
       const supportsColor = (dev.color_modes || []).includes(curMode);
       const opts = dev.modes
         .map((m) => {
-          const lbl = m === "Direct" ? "Direct (эффекты PC-RGB)" : `Аппаратный (60+ FPS): ${m}`;
+          const lbl = m === "Direct" ? t("directMode") : `${t("hwModePrefix")}: ${m}`;
           return `<option value="${escapeHtml(m)}" ${m === curMode ? "selected" : ""}>${escapeHtml(lbl)}</option>`;
         })
         .join("");
       mrow.innerHTML = `
         <div class="zone-row-top">
-          <span>Режим контроллера</span>
+          <span>${escapeHtml(t("ctrlMode"))}</span>
           <div style="display:flex;align-items:center;gap:6px;">
-            ${supportsColor ? `<input type="color" class="hw-color-picker" value="${escapeHtml(curColor)}" title="Цвет аппаратного режима" style="width:32px;height:26px;" />` : ""}
+            ${supportsColor ? `<input type="color" class="hw-color-picker" value="${escapeHtml(curColor)}" title="${escapeHtml(t("hwColorTitle"))}" style="width:32px;height:26px;" />` : ""}
             <select style="max-width:205px">${opts}</select>
           </div>
         </div>
@@ -268,7 +491,7 @@ function renderDevices(s) {
       zrow.className = "zone-row";
       zrow.innerHTML = `
         <div class="zone-row-top">
-          <span>${escapeHtml(z.name)}</span>
+          <span>${escapeHtml(trZone(z.name))}</span>
           <span class="mono muted zone-led-badge">${z.leds_count} LED</span>
         </div>
       `;
@@ -331,7 +554,7 @@ function renderDevices(s) {
       if (z.balance && Array.isArray(z.balance)) {
         const balRow = document.createElement("div");
         balRow.className = "zone-row";
-        balRow.innerHTML = `<div class="zone-row-top"><span>Баланс цвета: ${escapeHtml(z.name)}</span></div>`;
+        balRow.innerHTML = `<div class="zone-row-top"><span>${escapeHtml(t("colorBalPrefix"))}: ${escapeHtml(z.name)}</span></div>`;
         const bWrap = document.createElement("div");
         bWrap.style.cssText = "display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px;";
         const labels = ["R", "G", "B"];
@@ -370,7 +593,7 @@ function renderDevices(s) {
       const details = document.createElement("details");
       details.className = "adv-details";
       const sum = document.createElement("summary");
-      sum.textContent = "Доп. настройки (режим / баланс)";
+      sum.textContent = t("advSettings");
       details.appendChild(sum);
       advItems.forEach((el) => details.appendChild(el));
       box.appendChild(details);
@@ -395,7 +618,6 @@ function pushParam(effectId, key, val, immediate = false) {
   }
 }
 
-// Live WebSocket Preview Renderer
 let cachedZoneKeys = "";
 
 function updatePreview(frame) {
@@ -405,7 +627,7 @@ function updatePreview(frame) {
   if (typeof frame.fps === "number") $("fpsPill").textContent = `${frame.fps.toFixed(0)} FPS`;
 
   const totalLeds = zones.reduce((acc, z) => acc + z.colors.length, 0);
-  $("ledSummary").textContent = `${zones.length} зон · ${totalLeds} активных LED`;
+  $("ledSummary").textContent = t("zonesSummary")(zones.length, totalLeds);
 
   const sig = zones.map((z) => `${z.key}:${z.colors.length}`).join("|");
   const stage = $("previewStage");
@@ -420,7 +642,7 @@ function updatePreview(frame) {
       box.dataset.key = z.key;
       box.innerHTML = `
         <div class="zone-preview-head">
-          <strong>${escapeHtml(z.name)}</strong>
+          <strong>${escapeHtml(trZone(z.name))}</strong>
           <span class="mono">${z.colors.length} LED</span>
         </div>
         <div class="led-strip"></div>
@@ -429,7 +651,7 @@ function updatePreview(frame) {
       for (let i = 0; i < z.colors.length; i++) {
         const dot = document.createElement("div");
         dot.className = "led-dot";
-        dot.title = `${z.name} #${i}`;
+        dot.title = `${trZone(z.name)} #${i}`;
         strip.appendChild(dot);
       }
       stage.appendChild(box);
@@ -472,6 +694,7 @@ function escapeHtml(str) {
 }
 
 function renderAll() {
+  applyStaticTranslations();
   if (!appState) return;
   renderHeader(appState);
   renderPresets(appState);
@@ -480,7 +703,13 @@ function renderAll() {
   renderDevices(appState);
 }
 
-// Wire top-level controls
+$("langBtn").addEventListener("click", () => {
+  lang = lang === "en" ? "ua" : "en";
+  localStorage.setItem("pcrgb_lang", lang);
+  cachedZoneKeys = "";
+  renderAll();
+});
+
 $("powerBtn").addEventListener("click", async () => {
   if (!appState) return;
   appState = await api("/api/master", "POST", { power: !appState.power });
@@ -521,12 +750,11 @@ $("savePresetBtn").addEventListener("click", async () => {
   renderAll();
 });
 
-// Boot
 async function boot() {
+  applyStaticTranslations();
   appState = await api("/api/state");
   renderAll();
   connectPreviewWS();
-  // Periodic state refresh to pick up hot-reloaded effects automatically
   setInterval(async () => {
     try {
       const fresh = await api("/api/state");
