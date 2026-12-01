@@ -64,13 +64,22 @@ class BLEStripController:
 
     async def _async_loop(self) -> None:
         try:
-            from bleak import BleakClient
+            from bleak import BleakClient, BleakScanner
         except ImportError:
             return
 
         while not self._stop.is_set():
             try:
-                async with BleakClient(self.address, timeout=6.0) as client:
+                device = await BleakScanner.find_device_by_address(self.address, timeout=6.0)
+                if device is None:
+                    self.connected = False
+                    for _ in range(15):
+                        if self._stop.is_set():
+                            break
+                        await asyncio.sleep(0.2)
+                    continue
+
+                async with BleakClient(device, timeout=10.0) as client:
                     self.connected = client.is_connected
                     self._sent_color = None
                     # Ensure strip is powered ON
