@@ -587,6 +587,10 @@ function updatePreview(frame) {
     }
   }
 
+  const bri = Math.max(0.05, appState?.brightness ?? 1.0);
+  // Keep browser preview clearly visible even at low hardware brightness (e.g. 5-20%)
+  const previewBoost = bri < 0.55 ? (0.55 ** 1.6) / (bri ** 1.6) : 1.0;
+
   for (const z of zones) {
     const box = stage.querySelector(`.zone-preview[data-key="${z.key}"]`);
     if (!box) continue;
@@ -594,9 +598,12 @@ function updatePreview(frame) {
     for (let i = 0; i < z.colors.length && i < dots.length; i++) {
       const [r, g, b] = z.colors[i];
       const dot = dots[i];
-      const lit = r + g + b > 18;
-      dot.style.backgroundColor = `rgb(${r},${g},${b})`;
-      dot.style.boxShadow = lit ? `0 0 10px rgba(${r},${g},${b},0.75)` : "none";
+      const pr = Math.min(255, Math.round(r * previewBoost));
+      const pg = Math.min(255, Math.round(g * previewBoost));
+      const pb = Math.min(255, Math.round(b * previewBoost));
+      const lit = pr + pg + pb > 8;
+      dot.style.backgroundColor = `rgb(${pr},${pg},${pb})`;
+      dot.style.boxShadow = lit ? `0 0 10px rgba(${pr},${pg},${pb},0.75)` : "none";
     }
   }
 }
