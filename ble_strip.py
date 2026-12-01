@@ -19,7 +19,7 @@ class BLEStripController:
         address: str = "74:4D:BD:FA:0D:A5",
         name: str = "LotusLamp X (R33-0454)",
         channel_order: str = "GBR",
-        min_interval: float = 0.08,
+        min_interval: float = 0.15,
     ) -> None:
         self.address = address
         self.name = name
@@ -82,13 +82,7 @@ class BLEStripController:
                 async with BleakClient(device, timeout=10.0) as client:
                     self.connected = client.is_connected
                     self._sent_color = None
-                    # Ensure strip is powered ON
-                    try:
-                        await client.write_gatt_char(
-                            CHAR_WRITE_UUID, bytes.fromhex("7e0004f00001ff00ef"), response=True
-                        )
-                    except Exception:
-                        pass
+                    print(f"[BLE] Connected to {self.address}", flush=True)
 
                     while not self._stop.is_set() and client.is_connected:
                         now = time.monotonic()
@@ -96,24 +90,13 @@ class BLEStripController:
                             target = self._target_color
                         if target is not None and target != self._sent_color:
                             if (now - self._last_push) >= self.min_interval:
-                                if target == (0, 0, 0):
-                                    if self._is_powered_on:
-                                        await client.write_gatt_char(
-                                            CHAR_WRITE_UUID, bytes.fromhex("7e0004000000ff00ef"), response=True
-                                        )
-                                        self._is_powered_on = False
-                                else:
-                                    if not self._is_powered_on:
-                                        await client.write_gatt_char(
-                                            CHAR_WRITE_UUID, bytes.fromhex("7e0004f00001ff00ef"), response=True
-                                        )
-                                        self._is_powered_on = True
-                                    pkt = self._encode_packet(target)
-                                    await client.write_gatt_char(CHAR_W := CHAR_WRITE_UUID, pkt, response=True)
+                                pkt = self._encode_packet(target)
+                                await client.write_gatt_char(CHAR_WRITE_UUID, pkt, response=True)
                                 self._sent_color = target
                                 self._last_push = now
                         await asyncio.sleep(0.03)
-            except Exception:
+            except Exception as exc:
+                print(f"[BLE] Loop error: {exc}", flush=True)
                 self.connected = False
                 # Back off before reconnecting if strip is unplugged or out of range
                 for _ in range(30):
