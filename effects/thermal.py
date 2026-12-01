@@ -26,6 +26,8 @@ META = {
         {"key": "hot_color", "label": "Hot Color", "type": "color", "default": "#ff1e42"},
         {"key": "pulse_on_hot", "label": "Pulse When Hot", "type": "toggle", "default": True},
         {"key": "ram_bar", "label": "Usage / Thermal Bar on RAM", "type": "toggle", "default": True},
+        {"key": "ram_fill_color", "label": "RAM Filled Color", "type": "color", "default": "#00e5ff"},
+        {"key": "ram_empty_color", "label": "RAM Empty Color", "type": "color", "default": "#0a1020"},
     ],
     "i18n": {
         "ua": {
@@ -40,6 +42,8 @@ META = {
                 "hot_color": "Колір (гаряче)",
                 "pulse_on_hot": "Пульсація при нагріві",
                 "ram_bar": "Шкала заповнення на ОЗП",
+                "ram_fill_color": "Колір ОЗП (заповнено)",
+                "ram_empty_color": "Колір ОЗП (порожньо / фон)",
             },
             "options": {
                 "split": "Роздільно (Монітор=GPU °C, Кулери=CPU %, ОЗП=RAM %)",
@@ -68,6 +72,8 @@ def render(t, ctx, p):
     c_hot = hex_to_rgb(p["hot_color"])
     pulse_hot = bool(p.get("pulse_on_hot", True))
     ram_bar = bool(p.get("ram_bar", True))
+    ram_fill = hex_to_rgb(p.get("ram_fill_color", "#00e5ff"))
+    ram_empty = hex_to_rgb(p.get("ram_empty_color", "#0a1020"))
 
     gpu_c = ctx.gpu_temp if ctx.gpu_temp is not None else 45.0
     raw_gpu = clamp((gpu_c - t_cool) / (t_hot - t_cool))
@@ -110,11 +116,11 @@ def render(t, ctx, p):
             for i in range(n):
                 idx = n - 1 - i
                 if idx + 1 <= filled:
-                    colors.append(scale(col, amp))
+                    colors.append(ram_fill)
                 elif idx < filled:
-                    colors.append(scale(col, max(0.12, filled - idx)))
+                    colors.append(lerp_rgb(ram_empty, ram_fill, filled - idx))
                 else:
-                    colors.append(scale(c_cool, 0.08))
+                    colors.append(ram_empty)
             out[zone.key] = colors
         else:
             out[zone.key] = [scale(col, amp)] * n
