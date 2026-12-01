@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from audio_meter import AudioPeakMeter
+from ble_strip import BLEStripController
 from color_utils import RGB, apply_brightness, hex_to_rgb, hsv, scale
 from effects_loader import EffectsLoader
 from gigabyte_it5702 import GigabyteIT5702
@@ -23,6 +24,7 @@ PRESETS_PATH = BASE_DIR / "presets.json"
 
 GB_DIRECT_DEV_IDX = 1000
 GB_DIRECT_NAME = "B650M GAMING X AX (Direct HID)"
+BLE_STRIP_DEV_IDX = 2000
 TARGET_ENGINE_FPS = 60       # 60 FPS for Gigabyte D_LED1/D_LED2 (USB HID)
 MONITOR_MIN_INTERVAL = 0.033 # 30 FPS for MSI Monitor (USB HID)
 SMBUS_MIN_INTERVAL = 0.18    # ~5.5 FPS sparse / ~2.6 FPS full-frame for SMBus DRAM
@@ -209,6 +211,7 @@ class RGBEngine:
         self.telemetry = TelemetryMonitor()
         self.screen = ScreenSampler(segments=24, smooth=0.35)
         self.loader = EffectsLoader(EFFECTS_DIR)
+        self.ble = BLEStripController(address="74:4D:BD:FA:0D:A5", name="LotusLamp X (BLE)", channel_order="GBR")
 
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
@@ -241,6 +244,8 @@ class RGBEngine:
         self.presets: List[Dict[str, Any]] = []
 
         self._load_config()
+        if self.ble.name not in self.enabled_devices:
+            self.enabled_devices[self.ble.name] = True
         self.audio = AudioPeakMeter(exclude_when_sonar=self.audio_exclude_devices)
         self._load_presets()
         self.reload_effects()
@@ -430,6 +435,12 @@ class RGBEngine:
                     self.gb.set_strip(0, [(0, 0, 0)] * s1)
                     self.gb.set_strip(1, [(0, 0, 0)] * s2)
                 self._last_gb_frames.clear()
+                self.save_config()
+                return
+
+            if dev_name == self.ble.name:
+                if not enabled:
+                    self.ble.set_color((0, 0, 0))
                 self.save_config()
                 return
 
@@ -638,6 +649,30 @@ class RGBEngine:
                     ],
                 })
 
+            if self.ble.connected:
+                devices_json.append({
+                    "index": BLE_STRIP_DEV_IDX,
+                    "name": self.ble.name,
+                    "vendor": "LotusLamp X",
+                    "type": "LED Strip (BLE)",
+                    "is_smbus": False,
+                    "enabled": self.enabled_devices.get(self.ble.name, True),
+                    "brightness": self.device_brightness.get(self.ble.name, None),
+                    "led_count": 1,
+                    "zones": [
+                        {
+                            "index": 0,
+                            "key": f"{BLE_STRIP_DEV_IDX}:0",
+                            "name": "RGB Strip (BLE)",
+                            "role": "strip",
+                            "leds_count": 1,
+                            "leds_min": 1,
+                            "leds_max": 1,
+                            "resizable": False,
+                        }
+                    ],
+                })
+
             for dev in self.client.devices:
                 if self._is_shadowed_by_gb_direct(dev):
                     continue
@@ -685,7 +720,7 @@ class RGBEngine:
             ]
 
             return {
-                "connected": self.client.connected or self.gb.connected,
+                "connected": self.client.connected or self.gb.connected or self.ble.connected,
                 "connection_error": self.connection_error,
                 "power": self.power,
                 "brightness": self.brightness,
@@ -709,6 +744,7 @@ class RGBEngine:
         self.audio.start()
         self.telemetry.start()
         self.screen.start()
+        self.ble.start()
         self._render_thread = threading.Thread(target=self._render_loop, daemon=True, name="rgb-render")
         self._render_thread.start()
 
@@ -719,6 +755,7 @@ class RGBEngine:
         self.audio.stop()
         self.telemetry.stop()
         self.screen.stop()
+        self.ble.stop()
         self.gb.disconnect()
         self.client.disconnect()
 
@@ -751,6 +788,21 @@ class RGBEngine:
                     role="cooler",
                     count=s2,
                     led_offset=s1,
+                )
+            )
+
+        if self.ble.connected and self.enabled_devices.get(self.ble.name, True):
+            zones.append(
+                ActiveZone(
+                    key=f"{BLE_STRIP_DEV_IDX}:0",
+                    dev_idx=BLE_STRIP_DEV_IDX,
+                    zone_idx=0,
+                    device_name=self.ble.name,
+                    device_type="LED Strip",
+                    name="RGB Strip (BLE)",
+                    role="strip",
+                    count=1,
+                    led_offset=0,
                 )
             )
 
@@ -920,6 +972,9 @@ class RGBEngine:
                                     self._last_gb_frames[z.zone_idx] = list(cols)
                                 else:
                                     self.gb.disconnect()
+                        elif z.dev_idx == BLE_STRIP_DEV_IDX:
+                            if cols:
+                                self.ble.set_color(cols[0])
                         else:
                             buf = dev_buffers.get(z.dev_idx)
                             if buf is not None:

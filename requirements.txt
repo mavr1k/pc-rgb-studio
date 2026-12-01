@@ -4,3 +4,4 @@ psutil
 pycaw
 comtypes
 mss
+bleak

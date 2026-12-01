@@ -13,6 +13,14 @@ from color_utils import apply_brightness, clamp, hex_to_rgb, lerp_rgb, sample_gr
 from effects_loader import EffectsLoader
 from engine import ActiveZone, RenderContext
 from openrgb_client import OpenRGBClient
+from ble_strip import BLEStripController
+
+
+def test_ble_strip_packet_encoding():
+    ble = BLEStripController(channel_order="GBR")
+    # Input (R=10, G=20, B=30) -> encoded as G=20, B=30, R=10
+    pkt = ble._encode_packet((10, 20, 30))
+    assert pkt == bytes([0x7E, 0x00, 0x05, 0x03, 20, 30, 10, 0x00, 0xEF])
 
 
 def test_color_utils_basics():
