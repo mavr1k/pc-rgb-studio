@@ -15,6 +15,17 @@ META = {
         {"key": "ram_offset", "label": "RAM Phase Offset", "type": "range", "min": 0.0, "max": 1.0, "step": 0.05, "default": 0.25},
         {"key": "reverse", "label": "Reverse Direction", "type": "toggle", "default": False},
     ],
+    "i18n": {
+        "ua": {
+            "name": "Кібер-хвиля",
+            "description": "Плавна хвиля за палітрою з 3 кольорів через ОЗП і вентилятори",
+            "params": {
+                "color1": "Колір 1", "color2": "Колір 2", "color3": "Колір 3",
+                "speed": "Швидкість", "density": "Щільність хвилі",
+                "ram_offset": "Зсув фази ОЗП", "reverse": "Зворотний напрямок",
+            },
+        }
+    },
 }
 
 

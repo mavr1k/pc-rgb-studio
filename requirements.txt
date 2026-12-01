@@ -3,3 +3,4 @@ uvicorn[standard]
 psutil
 pycaw
 comtypes
+mss

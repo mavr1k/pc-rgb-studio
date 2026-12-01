@@ -10,6 +10,13 @@ META = {
         {"key": "fans_color", "label": "Fans Color", "type": "color", "default": "#ff2a85"},
         {"key": "gradient_ram", "label": "RAM Gradient", "type": "toggle", "default": False},
     ],
+    "i18n": {
+        "ua": {
+            "name": "Статика / Два тони",
+            "description": "Рівне світло — окремі кольори для ОЗП та кулерів",
+            "params": {"ram_color": "Колір ОЗП", "fans_color": "Колір кулерів", "gradient_ram": "Градієнт на планках ОЗП"},
+        }
+    },
 }
 
 

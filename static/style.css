@@ -101,6 +101,10 @@ body {
   min-width: 78px;
 }
 
+#gpuPill {
+  min-width: 84px;
+}
+
 #fpsPill {
   min-width: 68px;
 }

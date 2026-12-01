@@ -1,21 +1,24 @@
-"""Lightweight Windows Core Audio output peak meter via pycaw (supports SteelSeries Sonar virtual channels)."""
+"""Lightweight Windows Core Audio output peak meter via pycaw (supports virtual audio channels)."""
 from __future__ import annotations
 
 import threading
 import time
 import warnings
-from typing import List, Optional, Tuple
+from typing import Iterable, List, Optional, Tuple
 
 
 class AudioPeakMeter:
-    """Polls active Windows playback devices (including all SteelSeries Sonar channels) for peak [0.0..1.0]."""
+    """Polls active Windows playback devices for peak [0.0..1.0]."""
 
-    def __init__(self) -> None:
+    def __init__(self, exclude_when_sonar: Optional[Iterable[str]] = None) -> None:
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self.peak: float = 0.0
         self.device_name: str = ""
         self.available: bool = False
+        self.exclude_when_sonar: List[str] = [
+            k.lower() for k in (exclude_when_sonar if exclude_when_sonar is not None else ["arctis"])
+        ]
 
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
@@ -62,11 +65,12 @@ class AudioPeakMeter:
             except Exception:
                 continue
 
-        # Combine all active playback devices (Sonar virtual channels + Monitor/Speakers/etc.).
-        # When Sonar is active, exclude the downstream physical Arctis endpoint because Sonar
-        # feeds it a constant 1.0 carrier stream.
         if sonar_meters:
-            filtered_other = [(n, m) for (n, m) in meters if "arctis" not in n.lower()]
+            filtered_other = [
+                (n, m)
+                for (n, m) in meters
+                if not any(kw in n.lower() for kw in self.exclude_when_sonar)
+            ]
             combined = sonar_meters + filtered_other
             self.device_name = f"All Playback Channels ({len(combined)})"
             return combined
@@ -75,7 +79,6 @@ class AudioPeakMeter:
             self.device_name = f"All Playback Channels ({len(meters)})"
             return meters
 
-        # Fallback to default speaker
         dev = AudioUtilities.GetSpeakers()
         raw_dev = getattr(dev, "_dev", dev)
         iface = raw_dev.Activate(IAudioMeterInformation._iid_, CLSCTX_ALL, None)
@@ -121,7 +124,7 @@ class AudioPeakMeter:
                     meters = []
 
                 self.peak = max(0.0, min(1.0, max_peak))
-                self._stop.wait(0.016)  # ~60 Hz sampling
+                self._stop.wait(0.016)
         finally:
             try:
                 import comtypes

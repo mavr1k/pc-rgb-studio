@@ -75,94 +75,6 @@ const I18N = {
   },
 };
 
-const UA_EFFECTS = {
-  cyber_wave: {
-    name: "Кібер-хвиля",
-    desc: "Плавна хвиля за палітрою з 3 кольорів через ОЗП і вентилятори",
-    params: {
-      color1: "Колір 1", color2: "Колір 2", color3: "Колір 3",
-      speed: "Швидкість", density: "Щільність хвилі",
-      ram_offset: "Зсув фази ОЗП", reverse: "Зворотний напрямок",
-    },
-  },
-  solid: {
-    name: "Статика / Два тони",
-    desc: "Рівне світло — окремі кольори для ОЗП та кулерів",
-    params: { ram_color: "Колір ОЗП", fans_color: "Колір кулерів", gradient_ram: "Градієнт на планках ОЗП" },
-  },
-  breathing: {
-    name: "Дихання",
-    desc: "М'яка пульсація з переходом між двома кольорами та зсувом фази",
-    params: {
-      color1: "Основний колір", color2: "Другий колір", speed: "Темп дихання",
-      min_level: "Мін. яскравість", phase_split: "Протифаза ОЗП / Кулери",
-    },
-  },
-  plasma: {
-    name: "Північне сяйво",
-    desc: "Живі переливи плазми з накладених синусоїд",
-    params: {
-      color1: "Колір 1", color2: "Колір 2", color3: "Колір 3", color4: "Колір 4",
-      speed: "Швидкість", scale: "Масштаб",
-    },
-  },
-  comet: {
-    name: "Комета",
-    desc: "Імпульс, що біжить з плавним згасаючим хвостом по всіх діодах",
-    params: {
-      head_color: "Колір комети", bg_color: "Фон", speed: "Швидкість",
-      tail: "Довжина хвоста", count: "К-сть комет", bounce: "Відскік (туди-назад)",
-    },
-  },
-  sparkle: {
-    name: "Зоряний пил",
-    desc: "Спокійний фон із м'яко спалахуючими іскрами",
-    params: { base_color: "Фоновий колір", spark_color: "Колір іскор", density: "Частота іскор", decay: "Плавність згасання" },
-  },
-  system_pulse: {
-    name: "Пульс системи (CPU/RAM)",
-    desc: "Реагує на реальне навантаження процесора та пам'яті",
-    params: {
-      idle_color: "Колір у простої", mid_color: "Середнє навантаження", hot_color: "Високе навантаження",
-      ram_meter: "Шкала ОЗП на планках", pulse: "Пульсація від CPU",
-    },
-  },
-  calibrator: {
-    name: "Калібрування діодів (D_LED)",
-    desc: "Допомагає порахувати діоди на кулерах і перевірити порядок підключення",
-    params: {
-      mode: "Режим тесту", block_size: "Розмір блоку (діодів)",
-      led_index: "Номер діода (режим 'Один')", only_fans: "Підсвічувати лише D_LED / кулери",
-    },
-    options: {
-      blocks: "Кольорові блоки (по N діодів)",
-      single: "Один світлодіод за номером",
-      runner: "Точка, що біжить (1 діод)",
-    },
-  },
-  audio_beat: {
-    name: "Світломузика (Звук ПК)",
-    desc: "Реагує на реальну гучність виводу Windows (музика, ігри, відео)",
-    params: {
-      mode: "Режим (кулери)", color_low: "Колір (тихо)", color_mid: "Колір (середньо)",
-      color_peak: "Колір (пік / біт)", bg_level: "Фонова підсвітка", gain: "Чутливість",
-      decay: "Плавність спаду", ram_eq: "Еквалайзер на ОЗП (Peak Hold)",
-      ram_flip: "Перевернути шкалу ОЗП", monitor_mode: "Режим монітора (MSI)",
-    },
-    options: {
-      vinyl_spin: "Обертання в ритм (живе кільце)",
-      bass_bloom: "Перелив + пульс на бітах",
-      dual_arc: "Круговий (дві дуги по колу)",
-      ring_eq: "Круговий (по колу + Peak Hold)",
-      center_pulse: "Хвиля з центру",
-      beat_flash: "Біт-спалах + фон",
-      center_eq: "Симетричний еквалайзер (з центру)",
-      vu_eq: "Шкала еквалайзера (від краю)",
-      follow_fans: "Як кулери",
-    },
-  },
-};
-
 const UA_PRESETS = {
   cyberpunk: "Кіберпанк",
   aurora: "Північне сяйво",
@@ -187,12 +99,12 @@ function trZone(name) {
 }
 
 function trEffect(eff) {
-  if (lang !== "ua" || !UA_EFFECTS[eff.id]) return eff;
-  const u = UA_EFFECTS[eff.id];
+  const u = lang === "ua" ? eff.i18n?.ua : null;
+  if (!u) return eff;
   return {
     ...eff,
     name: u.name || eff.name,
-    description: u.desc || eff.description,
+    description: u.description || eff.description,
     params: eff.params.map((p) => {
       const lbl = (u.params && u.params[p.key]) || p.label;
       const opts = p.options
@@ -250,6 +162,7 @@ function renderHeader(s) {
   }
 
   $("cpuPill").textContent = `CPU ${s.cpu.toFixed(0)}%`;
+  $("gpuPill").textContent = s.gpu_temp !== null && s.gpu_temp !== undefined ? `GPU ${Math.round(s.gpu_temp)}°C` : "GPU --°C";
   $("ramPill").textContent = `RAM ${s.ram.toFixed(0)}%`;
   $("fpsPill").textContent = `${s.actual_fps.toFixed(0)} FPS`;
 
@@ -623,6 +536,7 @@ let cachedZoneKeys = "";
 function updatePreview(frame) {
   const zones = frame.zones || [];
   if (typeof frame.cpu === "number") $("cpuPill").textContent = `CPU ${frame.cpu.toFixed(0)}%`;
+  if (typeof frame.gpu_temp === "number") $("gpuPill").textContent = `GPU ${Math.round(frame.gpu_temp)}°C`;
   if (typeof frame.ram === "number") $("ramPill").textContent = `RAM ${frame.ram.toFixed(0)}%`;
   if (typeof frame.fps === "number") $("fpsPill").textContent = `${frame.fps.toFixed(0)} FPS`;
 

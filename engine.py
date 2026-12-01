@@ -1,22 +1,20 @@
-"""Core RGB animation engine: OpenRGB (RAM/peripherals) + Direct Gigabyte IT5702 HID (D_LED1 & D_LED2)."""
+"""Core RGB animation engine: device orchestration, per-device pacing, and render loop."""
 from __future__ import annotations
 
-import importlib.util
 import json
-import sys
 import threading
 import time
-import traceback
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
-
-import psutil
+from typing import Any, Dict, List, Optional, Tuple
 
 from audio_meter import AudioPeakMeter
-from color_utils import RGB, apply_brightness
+from color_utils import RGB, apply_brightness, hex_to_rgb
+from effects_loader import EffectsLoader
 from gigabyte_it5702 import GigabyteIT5702
 from openrgb_client import DeviceInfo, OpenRGBClient
+from screen_capture import ScreenSampler
+from telemetry import TelemetryMonitor
 
 BASE_DIR = Path(__file__).resolve().parent
 EFFECTS_DIR = BASE_DIR / "effects"
@@ -27,7 +25,7 @@ GB_DIRECT_DEV_IDX = 1000
 GB_DIRECT_NAME = "B650M GAMING X AX (Direct HID)"
 TARGET_ENGINE_FPS = 60       # 60 FPS for Gigabyte D_LED1/D_LED2 (USB HID)
 MONITOR_MIN_INTERVAL = 0.033 # 30 FPS for MSI Monitor (USB HID)
-SMBUS_MIN_INTERVAL = 0.18    # ~5.5 FPS sparse / ~2.6 FPS full-frame for Kingston Fury DDR5 (SMBus)
+SMBUS_MIN_INTERVAL = 0.18    # ~5.5 FPS sparse / ~2.6 FPS full-frame for SMBus DRAM
 
 
 @dataclass
@@ -38,7 +36,7 @@ class ActiveZone:
     device_name: str
     device_type: str
     name: str
-    role: str         # "ram" | "fans" | "cooler" | "board" | "other"
+    role: str         # "ram" | "fans" | "cooler" | "monitor" | "board" | "other"
     count: int
     led_offset: int
 
@@ -51,19 +49,11 @@ class RenderContext:
     ram: float
     dt: float
     audio: float = 0.0
+    gpu_temp: Optional[float] = None
+    gpu_load: Optional[float] = None
+    screen_ring: List[RGB] = field(default_factory=list)
+    screen_dominant: RGB = (0, 0, 0)
     state: Dict[str, Any] = field(default_factory=dict)
-
-
-@dataclass
-class LoadedEffect:
-    id: str
-    name: str
-    description: str
-    params: List[Dict[str, Any]]
-    render_fn: Callable[..., Dict[str, List[RGB]]]
-    path: Path
-    mtime: float
-    error: Optional[str] = None
 
 
 DEFAULT_PRESETS = [
@@ -170,13 +160,14 @@ class RGBEngine:
     def __init__(self, host: str = "127.0.0.1", port: int = 6742):
         self.client = OpenRGBClient(host=host, port=port, name="PC-RGB Studio")
         self.gb = GigabyteIT5702()
-        self.audio = AudioPeakMeter()
+        self.telemetry = TelemetryMonitor()
+        self.screen = ScreenSampler(segments=24, smooth=0.35)
+        self.loader = EffectsLoader(EFFECTS_DIR)
+
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
         self._render_thread: Optional[threading.Thread] = None
-        self._telemetry_thread: Optional[threading.Thread] = None
 
-        self.effects: Dict[str, LoadedEffect] = {}
         self.effect_states: Dict[str, Dict[str, Any]] = {}
         self.effect_error: Optional[str] = None
         self.connection_error: Optional[str] = None
@@ -187,24 +178,23 @@ class RGBEngine:
         self.fps: int = TARGET_ENGINE_FPS
         self.active_effect: str = "cyber_wave"
         self.effect_params: Dict[str, Dict[str, Any]] = {}
-        self.enabled_devices: Dict[str, bool] = {}   # keyed by device name
-        self.device_modes: Dict[str, str] = {}       # keyed by device name ("Direct" or hardware mode name)
-        self.device_colors: Dict[str, str] = {}      # keyed by device name (hex color for hardware modes)
-        self.ram_balance: Dict[str, List[float]] = {} # keyed by zone name ("Fury Slot 1" -> [r, g, b])
-        self.zone_sizes: Dict[str, int] = {}         # keyed by "{dev_name}::{zone_name}"
+        self.enabled_devices: Dict[str, bool] = {}
+        self.device_modes: Dict[str, str] = {}
+        self.device_colors: Dict[str, str] = {}
+        self.ram_balance: Dict[str, List[float]] = {}
+        self.zone_sizes: Dict[str, int] = {}
+        self.audio_exclude_devices: List[str] = ["arctis"]
 
-        # Live frame & telemetry cache
-        self.cpu_percent: float = 0.0
-        self.ram_percent: float = 0.0
         self.actual_fps: float = 0.0
-        self.latest_preview: Dict[str, Any] = {"zones": [], "cpu": 0.0, "ram": 0.0}
+        self.latest_preview: Dict[str, Any] = {"zones": [], "cpu": 0.0, "ram": 0.0, "gpu_temp": None}
         self._last_sent_frames: Dict[int, List[RGB]] = {}
-        self._last_smbus_push: Dict[int, float] = {}
+        self._last_device_push: Dict[int, float] = {}
         self._last_gb_frames: Dict[int, List[RGB]] = {}
         self._last_reload_check: float = 0.0
         self.presets: List[Dict[str, Any]] = []
 
         self._load_config()
+        self.audio = AudioPeakMeter(exclude_when_sonar=self.audio_exclude_devices)
         self._load_presets()
         self.reload_effects()
 
@@ -225,6 +215,8 @@ class RGBEngine:
             self.device_colors = dict(data.get("device_colors", {}))
             self.ram_balance = dict(data.get("ram_balance", {}))
             self.zone_sizes = dict(data.get("zone_sizes", {}))
+            if "audio_exclude_devices" in data:
+                self.audio_exclude_devices = list(data["audio_exclude_devices"])
         except Exception:
             pass
 
@@ -241,6 +233,7 @@ class RGBEngine:
                 "device_colors": self.device_colors,
                 "ram_balance": self.ram_balance,
                 "zone_sizes": self.zone_sizes,
+                "audio_exclude_devices": self.audio_exclude_devices,
             }
             CONFIG_PATH.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -257,9 +250,22 @@ class RGBEngine:
     def save_presets(self) -> None:
         PRESETS_PATH.write_text(json.dumps(self.presets, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    # ---------- Gigabyte Direct HID Helpers ----------
+    # ---------- Effects ----------
 
-    def _gb_dled_sizes(self) -> tuple[int, int]:
+    @property
+    def effects(self):
+        return self.loader.effects
+
+    def reload_effects(self, force: bool = True) -> bool:
+        with self._lock:
+            changed = self.loader.reload(self.effect_params, force=force)
+            if self.active_effect not in self.loader.effects and self.loader.effects:
+                self.active_effect = next(iter(self.loader.effects.keys()))
+            return changed
+
+    # ---------- Hardware Helpers ----------
+
+    def _gb_dled_sizes(self) -> Tuple[int, int]:
         s1 = int(self.zone_sizes.get(f"{GB_DIRECT_NAME}::D_LED1", 32))
         s2 = int(self.zone_sizes.get(f"{GB_DIRECT_NAME}::D_LED2", 24))
         return max(1, min(256, s1)), max(1, min(256, s2))
@@ -267,86 +273,7 @@ class RGBEngine:
     def _is_shadowed_by_gb_direct(self, dev: DeviceInfo) -> bool:
         return self.gb.connected and dev.device_type == 0 and "048D" in dev.location.upper() and "5702" in dev.location.upper()
 
-    # ---------- Effect Loading & Hot Reload ----------
-
-    def reload_effects(self, force: bool = True) -> bool:
-        EFFECTS_DIR.mkdir(parents=True, exist_ok=True)
-        changed = False
-        found_paths = sorted(EFFECTS_DIR.glob("*.py"))
-        found_ids = set()
-
-        with self._lock:
-            for path in found_paths:
-                if path.name.startswith("_"):
-                    continue
-                mtime = path.stat().st_mtime
-                existing = next((e for e in self.effects.values() if e.path == path), None)
-                if not force and existing is not None and existing.mtime == mtime:
-                    found_ids.add(existing.id)
-                    continue
-
-                changed = True
-                mod_name = f"pcrgb_effect_{path.stem}"
-                try:
-                    spec = importlib.util.spec_from_file_location(mod_name, path)
-                    if spec is None or spec.loader is None:
-                        continue
-                    module = importlib.util.module_from_spec(spec)
-                    sys.modules[mod_name] = module
-                    spec.loader.exec_module(module)
-
-                    meta = getattr(module, "META", {})
-                    eff_id = str(meta.get("id", path.stem))
-                    render_fn = getattr(module, "render", None)
-                    if not callable(render_fn):
-                        raise ValueError(f"{path.name} must define a render(t, ctx, params) function")
-
-                    params_schema = list(meta.get("params", []))
-                    eff = LoadedEffect(
-                        id=eff_id,
-                        name=str(meta.get("name", eff_id)),
-                        description=str(meta.get("description", "")),
-                        params=params_schema,
-                        render_fn=render_fn,
-                        path=path,
-                        mtime=mtime,
-                    )
-                    self.effects[eff_id] = eff
-                    found_ids.add(eff_id)
-
-                    cur_p = self.effect_params.setdefault(eff_id, {})
-                    for spec_p in params_schema:
-                        k = spec_p["key"]
-                        if k not in cur_p:
-                            cur_p[k] = spec_p.get("default")
-                except Exception as exc:
-                    err_id = path.stem
-                    found_ids.add(err_id)
-                    self.effects[err_id] = LoadedEffect(
-                        id=err_id,
-                        name=f"{err_id} (Ошибка)",
-                        description=str(exc),
-                        params=[],
-                        render_fn=lambda t, ctx, p: {},
-                        path=path,
-                        mtime=mtime,
-                        error=traceback.format_exc(),
-                    )
-
-            for eff_id in list(self.effects.keys()):
-                if eff_id not in found_ids:
-                    del self.effects[eff_id]
-                    changed = True
-
-            if self.active_effect not in self.effects and self.effects:
-                self.active_effect = next(iter(self.effects.keys()))
-
-        return changed
-
-    # ---------- Connection & Device Management ----------
-
     def _connect_and_prepare(self) -> bool:
-        # 1. Connect native Gigabyte IT5702 HID (gives us BOTH D_LED1 and D_LED2!)
         if not self.gb.connected:
             try:
                 if self.gb.connect():
@@ -359,12 +286,11 @@ class RGBEngine:
             except Exception:
                 pass
 
-        # 2. Connect OpenRGB SDK (for Kingston Fury DDR5 RAM + any other devices)
         try:
             self.client.connect(timeout=3.0)
             self.connection_error = None
             self._last_sent_frames.clear()
-            self._last_smbus_push.clear()
+            self._last_device_push.clear()
             self._apply_device_defaults_and_resizes()
             return True
         except Exception as exc:
@@ -420,7 +346,6 @@ class RGBEngine:
                 zname = "D_LED1" if zone_idx == 0 else "D_LED2"
                 self.zone_sizes[f"{GB_DIRECT_NAME}::{zname}"] = clamped
                 s1, s2 = self._gb_dled_sizes()
-                # Clear trailing LEDs cleanly if shrinking
                 if self.gb.connected:
                     self.gb.configure_strips(s1, s2)
                     self.gb.set_strip(zone_idx, [(0, 0, 0)] * max(clamped, 64))
@@ -429,12 +354,12 @@ class RGBEngine:
                 return
 
             if not self.client.connected:
-                raise ConnectionError("OpenRGB не подключён")
+                raise ConnectionError("OpenRGB is not connected")
             if dev_idx < 0 or dev_idx >= len(self.client.devices):
-                raise ValueError("Неверный индекс устройства")
+                raise ValueError("Invalid device index")
             dev = self.client.devices[dev_idx]
             if zone_idx < 0 or zone_idx >= len(dev.zones):
-                raise ValueError("Неверный индекс зоны")
+                raise ValueError("Invalid zone index")
             z = dev.zones[zone_idx]
             clamped = max(z.leds_min, min(z.leds_max, int(new_size)))
             self.client.resize_zone(dev_idx, zone_idx, clamped)
@@ -473,8 +398,6 @@ class RGBEngine:
             self.save_config()
 
     def _apply_hw_mode(self, dev: DeviceInfo, mode_name: str, double_send: bool = False) -> None:
-        from dataclasses import replace
-        from color_utils import hex_to_rgb
         target = next((m for m in dev.modes if m.name == mode_name), None)
         if target is None:
             self.client.ensure_direct_mode(dev.index, force=True)
@@ -483,18 +406,15 @@ class RGBEngine:
         if m.brightness_max > m.brightness_min:
             m.brightness = int(round(m.brightness_min + self.brightness * (m.brightness_max - m.brightness_min)))
 
-        hex_col = self.device_colors.get(dev.name, "#00e5ff")
-        rgb = hex_to_rgb(hex_col)
+        rgb = hex_to_rgb(self.device_colors.get(dev.name, "#00e5ff"))
         if m.colors_max > 0:
             cnt = max(m.colors_min, min(len(m.colors) if m.colors else m.colors_min, m.colors_max))
             if m.colors_max == 11 and cnt >= 2:
-                # Last color slot in Kingston Fury 11-color modes is background
                 m.colors = [rgb] * (cnt - 1) + [(0, 0, 0)]
             else:
                 m.colors = [rgb] * max(1, cnt)
 
         if dev.is_smbus and double_send:
-            # Bounce through Direct so OpenRGB forces SendPreamble() and clears FURY_REG_MODE cache
             direct_idx = dev.direct_mode_index()
             if direct_idx is not None and m.index != direct_idx:
                 self.client.set_mode(dev.index, dev.modes[direct_idx])
@@ -552,7 +472,7 @@ class RGBEngine:
                 self.power = bool(power)
                 self._last_sent_frames.clear()
                 self._last_gb_frames.clear()
-                self._last_smbus_push.clear()
+                self._last_device_push.clear()
                 for dev in self.client.devices:
                     if self._is_shadowed_by_gb_direct(dev) or not self.enabled_devices.get(dev.name, False):
                         continue
@@ -579,10 +499,10 @@ class RGBEngine:
         with self._lock:
             preset = next((p for p in self.presets if p["id"] == preset_id), None)
             if preset is None:
-                raise ValueError("Пресет не найден")
+                raise ValueError("Preset not found")
             eff_id = preset["effect"]
             if eff_id not in self.effects:
-                raise ValueError(f"Эффект {eff_id} не найден")
+                raise ValueError(f"Effect {eff_id} not found")
             self.active_effect = eff_id
             self.brightness = float(preset.get("brightness", self.brightness))
             self.power = True
@@ -598,7 +518,7 @@ class RGBEngine:
             slug = f"custom_{int(time.time() * 1000)}"
             preset = {
                 "id": slug,
-                "name": name.strip() or "Мой пресет",
+                "name": name.strip() or "My Preset",
                 "effect": self.active_effect,
                 "brightness": round(self.brightness, 2),
                 "params": dict(self.effect_params.get(self.active_effect, {})),
@@ -690,6 +610,7 @@ class RGBEngine:
                     "description": e.description,
                     "params": e.params,
                     "values": self.effect_params.get(e.id, {}),
+                    "i18n": e.i18n,
                     "file": e.path.name,
                     "error": e.error,
                 }
@@ -705,8 +626,10 @@ class RGBEngine:
                 "actual_fps": round(self.actual_fps, 1),
                 "active_effect": self.active_effect,
                 "effect_error": self.effect_error,
-                "cpu": round(self.cpu_percent, 1),
-                "ram": round(self.ram_percent, 1),
+                "cpu": round(self.telemetry.cpu_percent, 1),
+                "ram": round(self.telemetry.ram_percent, 1),
+                "gpu_temp": round(self.telemetry.gpu_temp, 1) if self.telemetry.gpu_temp is not None else None,
+                "gpu_load": round(self.telemetry.gpu_load, 1) if self.telemetry.gpu_load is not None else None,
                 "devices": devices_json,
                 "effects": effects_json,
                 "presets": self.presets,
@@ -717,9 +640,9 @@ class RGBEngine:
     def start(self) -> None:
         self._stop_event.clear()
         self.audio.start()
-        self._telemetry_thread = threading.Thread(target=self._telemetry_loop, daemon=True, name="rgb-telemetry")
+        self.telemetry.start()
+        self.screen.start()
         self._render_thread = threading.Thread(target=self._render_loop, daemon=True, name="rgb-render")
-        self._telemetry_thread.start()
         self._render_thread.start()
 
     def stop(self) -> None:
@@ -727,18 +650,10 @@ class RGBEngine:
         if self._render_thread:
             self._render_thread.join(timeout=2.0)
         self.audio.stop()
+        self.telemetry.stop()
+        self.screen.stop()
         self.gb.disconnect()
         self.client.disconnect()
-
-    def _telemetry_loop(self) -> None:
-        psutil.cpu_percent(interval=None)
-        while not self._stop_event.is_set():
-            try:
-                self.cpu_percent = psutil.cpu_percent(interval=None)
-                self.ram_percent = psutil.virtual_memory().percent
-            except Exception:
-                pass
-            self._stop_event.wait(0.5)
 
     def _build_active_zones(self) -> List[ActiveZone]:
         zones: List[ActiveZone] = []
@@ -796,6 +711,44 @@ class RGBEngine:
                     )
         return zones
 
+    def _push_openrgb_devices(self, now: float, dev_buffers: Dict[int, List[RGB]]) -> bool:
+        for dev_idx, buf in dev_buffers.items():
+            dev = self.client.devices[dev_idx]
+            prev = self._last_sent_frames.get(dev_idx)
+            if dev.is_smbus:
+                if prev is not None and len(prev) == len(buf):
+                    filtered: List[RGB] = []
+                    changed_leds = 0
+                    for (nr, ng, nb), (pr, pg, pb) in zip(buf, prev):
+                        if (nr, ng, nb) != (0, 0, 0) and abs(nr - pr) <= 2 and abs(ng - pg) <= 2 and abs(nb - pb) <= 2:
+                            filtered.append((pr, pg, pb))
+                        else:
+                            filtered.append((nr, ng, nb))
+                            if (nr, ng, nb) != (pr, pg, pb):
+                                changed_leds += 1
+                    buf = filtered
+                    min_gap = SMBUS_MIN_INTERVAL if changed_leds <= 6 else 0.38
+                else:
+                    min_gap = SMBUS_MIN_INTERVAL
+                if now - self._last_device_push.get(dev_idx, 0.0) < min_gap:
+                    continue
+            elif dev.device_type == 20:
+                if now - self._last_device_push.get(dev_idx, 0.0) < MONITOR_MIN_INTERVAL:
+                    continue
+
+            if prev == buf:
+                continue
+            try:
+                self.client.update_leds(dev_idx, buf)
+                self._last_sent_frames[dev_idx] = list(buf)
+                if dev.is_smbus or dev.device_type == 20:
+                    self._last_device_push[dev_idx] = now
+            except Exception as exc:
+                self.connection_error = str(exc)
+                self.client.disconnect()
+                return False
+        return True
+
     def _render_loop(self) -> None:
         t0 = time.perf_counter()
         last_tick = t0
@@ -831,23 +784,33 @@ class RGBEngine:
 
                 target_fps = self.fps
                 active_zones = self._build_active_zones()
+                eff_id = self.active_effect
+                eff = self.effects.get(eff_id)
+
+                # Enable screen capture only when active effect needs it & power is ON
+                self.screen.set_active(bool(self.power and eff and eff.needs_screen))
 
                 if active_zones:
-                    eff_id = self.active_effect
-                    eff = self.effects.get(eff_id)
                     zone_colors: Dict[str, List[RGB]] = {}
 
                     if not self.power or eff is None or eff.error:
                         for z in active_zones:
                             zone_colors[z.key] = [(0, 0, 0)] * z.count
                     else:
+                        screen_ring, screen_dom = (
+                            self.screen.get_colors() if eff.needs_screen else ([], (0, 0, 0))
+                        )
                         ctx = RenderContext(
                             zones=active_zones,
                             total_leds=sum(z.count for z in active_zones),
-                            cpu=self.cpu_percent,
-                            ram=self.ram_percent,
+                            cpu=self.telemetry.cpu_percent,
+                            ram=self.telemetry.ram_percent,
                             dt=dt,
                             audio=self.audio.peak,
+                            gpu_temp=self.telemetry.gpu_temp,
+                            gpu_load=self.telemetry.gpu_load,
+                            screen_ring=screen_ring,
+                            screen_dominant=screen_dom,
                             state=self.effect_states.setdefault(eff_id, {}),
                         )
                         params = self.effect_params.get(eff_id, {})
@@ -868,7 +831,6 @@ class RGBEngine:
                             for z in active_zones:
                                 zone_colors[z.key] = [(0, 0, 0)] * z.count
 
-                    # Build live preview + hardware buffers
                     dev_buffers: Dict[int, List[RGB]] = {}
                     if self.client.connected:
                         for dev in self.client.devices:
@@ -876,7 +838,6 @@ class RGBEngine:
                                 continue
                             if not self.enabled_devices.get(dev.name, False) or dev.led_count <= 0:
                                 continue
-                            # Skip Direct frame streaming if device is running an autonomous hardware mode
                             if self.power and self.device_modes.get(dev.name, "Direct") != "Direct":
                                 continue
                             dev_buffers[dev.index] = [(0, 0, 0)] * dev.led_count
@@ -886,8 +847,7 @@ class RGBEngine:
                         cols = zone_colors[z.key]
                         if z.dev_idx == GB_DIRECT_DEV_IDX:
                             if self._last_gb_frames.get(z.zone_idx) != cols:
-                                ok = self.gb.set_strip(z.zone_idx, cols)
-                                if ok:
+                                if self.gb.set_strip(z.zone_idx, cols):
                                     self._last_gb_frames[z.zone_idx] = list(cols)
                                 else:
                                     self.gb.disconnect()
@@ -913,48 +873,15 @@ class RGBEngine:
 
                     self.latest_preview = {
                         "zones": preview_zones,
-                        "cpu": round(self.cpu_percent, 1),
-                        "ram": round(self.ram_percent, 1),
+                        "cpu": round(self.telemetry.cpu_percent, 1),
+                        "ram": round(self.telemetry.ram_percent, 1),
+                        "gpu_temp": round(self.telemetry.gpu_temp, 1) if self.telemetry.gpu_temp is not None else None,
                         "fps": round(self.actual_fps, 1),
                         "power": self.power,
                     }
 
-                    # Push OpenRGB devices with optimal per-device pacing
-                    for dev_idx, buf in dev_buffers.items():
-                        dev = self.client.devices[dev_idx]
-                        prev = self._last_sent_frames.get(dev_idx)
-                        if dev.is_smbus:
-                            if prev is not None and len(prev) == len(buf):
-                                filtered = []
-                                changed_leds = 0
-                                for (nr, ng, nb), (pr, pg, pb) in zip(buf, prev):
-                                    if (nr, ng, nb) != (0, 0, 0) and abs(nr - pr) <= 2 and abs(ng - pg) <= 2 and abs(nb - pb) <= 2:
-                                        filtered.append((pr, pg, pb))
-                                    else:
-                                        filtered.append((nr, ng, nb))
-                                        if (nr, ng, nb) != (pr, pg, pb):
-                                            changed_leds += 1
-                                buf = filtered
-                                min_gap = SMBUS_MIN_INTERVAL if changed_leds <= 6 else 0.38
-                            else:
-                                min_gap = SMBUS_MIN_INTERVAL
-                            if now - self._last_smbus_push.get(dev_idx, 0.0) < min_gap:
-                                continue
-                        elif dev.device_type == 20:  # Monitor (20 FPS)
-                            if now - self._last_smbus_push.get(dev_idx, 0.0) < MONITOR_MIN_INTERVAL:
-                                continue
-                        if prev == buf:
-                            continue
-                        try:
-                            self.client.update_leds(dev_idx, buf)
-                            self._last_sent_frames[dev_idx] = list(buf)
-                            if dev.is_smbus or dev.device_type == 20:
-                                self._last_smbus_push[dev_idx] = now
-                        except Exception as exc:
-                            self.connection_error = str(exc)
-                            self.client.disconnect()
-                            next_reconnect = now + 2.0
-                            break
+                    if not self._push_openrgb_devices(now, dev_buffers):
+                        next_reconnect = now + 2.0
 
             fps_counter += 1
             if now - fps_window_start >= 1.0:

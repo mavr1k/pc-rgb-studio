@@ -14,6 +14,16 @@ META = {
         {"key": "speed", "label": "Speed", "type": "range", "min": 0.1, "max": 2.5, "step": 0.05, "default": 0.65},
         {"key": "scale", "label": "Scale", "type": "range", "min": 0.5, "max": 4.0, "step": 0.1, "default": 1.6},
     ],
+    "i18n": {
+        "ua": {
+            "name": "Північне сяйво",
+            "description": "Живі переливи плазми з накладених синусоїд",
+            "params": {
+                "color1": "Колір 1", "color2": "Колір 2", "color3": "Колір 3", "color4": "Колір 4",
+                "speed": "Швидкість", "scale": "Масштаб",
+            },
+        }
+    },
 }
 
 

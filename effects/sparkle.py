@@ -12,6 +12,13 @@ META = {
         {"key": "density", "label": "Spark Density", "type": "range", "min": 0.1, "max": 3.0, "step": 0.1, "default": 1.0},
         {"key": "decay", "label": "Fade Smoothness", "type": "range", "min": 0.5, "max": 5.0, "step": 0.1, "default": 2.0},
     ],
+    "i18n": {
+        "ua": {
+            "name": "Зоряний пил",
+            "description": "Спокійний фон із м'яко спалахуючими іскрами",
+            "params": {"base_color": "Фоновий колір", "spark_color": "Колір іскор", "density": "Частота іскор", "decay": "Плавність згасання"},
+        }
+    },
 }
 
 

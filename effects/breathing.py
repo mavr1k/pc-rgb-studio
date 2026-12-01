@@ -13,6 +13,16 @@ META = {
         {"key": "min_level", "label": "Min Brightness", "type": "range", "min": 0.0, "max": 0.6, "step": 0.05, "default": 0.12},
         {"key": "phase_split", "label": "Split Phase (RAM / Fans)", "type": "toggle", "default": True},
     ],
+    "i18n": {
+        "ua": {
+            "name": "Дихання",
+            "description": "М'яка пульсація з переходом між двома кольорами та зсувом фази",
+            "params": {
+                "color1": "Основний колір", "color2": "Другий колір", "speed": "Темп дихання",
+                "min_level": "Мін. яскравість", "phase_split": "Протифаза ОЗП / Кулери",
+            },
+        }
+    },
 }
 
 

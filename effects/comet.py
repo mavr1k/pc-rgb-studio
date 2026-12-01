@@ -13,6 +13,16 @@ META = {
         {"key": "count", "label": "Comet Count", "type": "range", "min": 1, "max": 4, "step": 1, "default": 2},
         {"key": "bounce", "label": "Bounce (Back & Forth)", "type": "toggle", "default": False},
     ],
+    "i18n": {
+        "ua": {
+            "name": "Комета",
+            "description": "Імпульс, що біжить з плавним згасаючим хвостом по всіх діодах",
+            "params": {
+                "head_color": "Колір комети", "bg_color": "Фон", "speed": "Швидкість",
+                "tail": "Довжина хвоста", "count": "К-сть комет", "bounce": "Відскік (туди-назад)",
+            },
+        }
+    },
 }
 
 

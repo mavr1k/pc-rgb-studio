@@ -21,6 +21,21 @@ META = {
         {"key": "led_index", "label": "LED Index (Single mode)", "type": "range", "min": 0, "max": 120, "step": 1, "default": 0},
         {"key": "only_fans", "label": "Highlight D_LED / Fans Only", "type": "toggle", "default": True},
     ],
+    "i18n": {
+        "ua": {
+            "name": "Калібрування діодів (D_LED)",
+            "description": "Допомагає порахувати діоди на кулерах і перевірити порядок підключення",
+            "params": {
+                "mode": "Режим тесту", "block_size": "Розмір блоку (діодів)",
+                "led_index": "Номер діода (режим 'Один')", "only_fans": "Підсвічувати лише D_LED / кулери",
+            },
+            "options": {
+                "blocks": "Кольорові блоки (по N діодів)",
+                "single": "Один світлодіод за номером",
+                "runner": "Точка, що біжить (1 діод)",
+            },
+        }
+    },
 }
 
 BLOCK_PALETTE = [

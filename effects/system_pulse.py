@@ -13,6 +13,16 @@ META = {
         {"key": "ram_meter", "label": "RAM Usage Bar on DIMMs", "type": "toggle", "default": True},
         {"key": "pulse", "label": "CPU Load Pulse", "type": "toggle", "default": True},
     ],
+    "i18n": {
+        "ua": {
+            "name": "Пульс системи (CPU/RAM)",
+            "description": "Реагує на реальне навантаження процесора та пам'яті",
+            "params": {
+                "idle_color": "Колір у простої", "mid_color": "Середнє навантаження", "hot_color": "Високе навантаження",
+                "ram_meter": "Шкала ОЗП на планках", "pulse": "Пульсація від CPU",
+            },
+        }
+    },
 }
 
 
