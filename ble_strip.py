@@ -31,6 +31,7 @@ class BLEStripController:
         self._lock = threading.Lock()
         self._target_color: Optional[RGB] = None
         self._sent_color: Optional[RGB] = None
+        self._is_powered_on: bool = True
         self._last_push: float = 0.0
         self.connected: bool = False
 
@@ -86,8 +87,20 @@ class BLEStripController:
                             target = self._target_color
                         if target is not None and target != self._sent_color:
                             if (now - self._last_push) >= self.min_interval:
-                                pkt = self._encode_packet(target)
-                                await client.write_gatt_char(CHAR_WRITE_UUID, pkt, response=True)
+                                if target == (0, 0, 0):
+                                    if self._is_powered_on:
+                                        await client.write_gatt_char(
+                                            CHAR_WRITE_UUID, bytes.fromhex("7e0004000000ff00ef"), response=True
+                                        )
+                                        self._is_powered_on = False
+                                else:
+                                    if not self._is_powered_on:
+                                        await client.write_gatt_char(
+                                            CHAR_WRITE_UUID, bytes.fromhex("7e0004f00001ff00ef"), response=True
+                                        )
+                                        self._is_powered_on = True
+                                    pkt = self._encode_packet(target)
+                                    await client.write_gatt_char(CHAR_W := CHAR_WRITE_UUID, pkt, response=True)
                                 self._sent_color = target
                                 self._last_push = now
                         await asyncio.sleep(0.03)
