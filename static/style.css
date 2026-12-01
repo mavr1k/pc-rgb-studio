@@ -74,6 +74,7 @@ body {
 .subtitle {
   font-size: 0.78rem;
   color: var(--muted);
+  min-width: 265px;
 }
 
 .status-pills {
@@ -89,6 +90,44 @@ body {
   background: var(--panel-2);
   border: 1px solid var(--border);
   color: var(--muted);
+  text-align: center;
+}
+
+#connPill {
+  min-width: 175px;
+}
+
+#cpuPill, #ramPill {
+  min-width: 78px;
+}
+
+#fpsPill {
+  min-width: 68px;
+}
+
+#langBtn {
+  min-width: 44px;
+  text-align: center;
+}
+
+#reloadBtn {
+  min-width: 158px;
+  text-align: center;
+}
+
+#powerBtn {
+  min-width: 140px;
+  text-align: center;
+}
+
+#savePresetBtn {
+  min-width: 172px;
+  text-align: center;
+}
+
+#reconnectBtn {
+  min-width: 126px;
+  text-align: center;
 }
 
 .pill.ok {
@@ -381,6 +420,7 @@ input[type="range"] {
 .effects-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-auto-rows: 1fr;
   gap: 10px;
 }
 
@@ -393,6 +433,7 @@ input[type="range"] {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-height: 86px;
   transition: border-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
 }
 
