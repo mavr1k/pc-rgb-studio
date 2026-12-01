@@ -227,6 +227,7 @@ class RGBEngine:
         self.enabled_devices: Dict[str, bool] = {}
         self.device_modes: Dict[str, str] = {}
         self.device_colors: Dict[str, str] = {}
+        self.device_brightness: Dict[str, float] = {}
         self.ram_balance: Dict[str, List[float]] = {}
         self.zone_sizes: Dict[str, int] = {}
         self.audio_exclude_devices: List[str] = ["arctis"]
@@ -259,6 +260,7 @@ class RGBEngine:
             self.enabled_devices = dict(data.get("enabled_devices", {}))
             self.device_modes = dict(data.get("device_modes", {}))
             self.device_colors = dict(data.get("device_colors", {}))
+            self.device_brightness = dict(data.get("device_brightness", {}))
             self.ram_balance = dict(data.get("ram_balance", {}))
             self.zone_sizes = dict(data.get("zone_sizes", {}))
             if "audio_exclude_devices" in data:
@@ -277,6 +279,7 @@ class RGBEngine:
                 "enabled_devices": self.enabled_devices,
                 "device_modes": self.device_modes,
                 "device_colors": self.device_colors,
+                "device_brightness": self.device_brightness,
                 "ram_balance": self.ram_balance,
                 "zone_sizes": self.zone_sizes,
                 "audio_exclude_devices": self.audio_exclude_devices,
@@ -449,8 +452,9 @@ class RGBEngine:
             self.client.ensure_direct_mode(dev.index, force=True)
             return
         m = replace(target)
+        eff_bri = self.brightness * self.device_brightness.get(dev.name, 1.0)
         if m.brightness_max > m.brightness_min:
-            m.brightness = int(round(m.brightness_min + self.brightness * (m.brightness_max - m.brightness_min)))
+            m.brightness = int(round(m.brightness_min + eff_bri * (m.brightness_max - m.brightness_min)))
 
         rgb = hex_to_rgb(self.device_colors.get(dev.name, "#00e5ff"))
         if m.colors_max > 0:
@@ -487,6 +491,18 @@ class RGBEngine:
         with self._lock:
             self.ram_balance[zone_name] = [max(0.1, min(1.0, float(v))) for v in rgb[:3]]
             self._last_sent_frames.clear()
+            self.save_config()
+
+    def set_device_brightness(self, dev_name: str, value: float) -> None:
+        with self._lock:
+            self.device_brightness[dev_name] = max(0.0, min(1.0, float(value)))
+            self._last_sent_frames.clear()
+            self._last_gb_frames.clear()
+            for dev in self.client.devices:
+                if dev.name == dev_name and self.enabled_devices.get(dev.name, False):
+                    mode_name = self.device_modes.get(dev.name, "Direct")
+                    if mode_name != "Direct" and self.power:
+                        self._apply_hw_mode(dev, mode_name)
             self.save_config()
 
     def reconnect(self) -> bool:
@@ -593,6 +609,7 @@ class RGBEngine:
                     "type": "Motherboard (D_LED1 + D_LED2)",
                     "is_smbus": False,
                     "enabled": self.enabled_devices.get(GB_DIRECT_NAME, True),
+                    "brightness": self.device_brightness.get(GB_DIRECT_NAME, 1.0),
                     "led_count": s1 + s2,
                     "zones": [
                         {
@@ -628,6 +645,7 @@ class RGBEngine:
                     "type": dev.type_name,
                     "is_smbus": dev.is_smbus,
                     "enabled": self.enabled_devices.get(dev.name, False),
+                    "brightness": self.device_brightness.get(dev.name, 1.0),
                     "active_hw_mode": self.device_modes.get(dev.name, "Direct"),
                     "hw_color": self.device_colors.get(dev.name, "#00e5ff"),
                     "modes": [m.name for m in dev.modes],
@@ -891,6 +909,9 @@ class RGBEngine:
                     preview_zones = []
                     for z in active_zones:
                         cols = zone_colors[z.key]
+                        dev_bri = self.device_brightness.get(z.device_name, 1.0)
+                        if dev_bri < 0.999:
+                            cols = apply_brightness(cols, dev_bri)
                         if z.dev_idx == GB_DIRECT_DEV_IDX:
                             if self._last_gb_frames.get(z.zone_idx) != cols:
                                 if self.gb.set_strip(z.zone_idx, cols):
@@ -916,7 +937,7 @@ class RGBEngine:
                             if m_name != "Direct":
                                 hw_mode_label = m_name
                                 hw_rgb = hex_to_rgb(self.device_colors.get(z.device_name, "#00e5ff"))
-                                preview_cols = _hw_preview_colors(m_name, hw_rgb, z.count, now - t0, self.brightness)
+                                preview_cols = _hw_preview_colors(m_name, hw_rgb, z.count, now - t0, self.brightness * dev_bri)
 
                         preview_zones.append({
                             "key": z.key,

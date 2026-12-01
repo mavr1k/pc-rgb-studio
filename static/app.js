@@ -35,6 +35,7 @@ const I18N = {
     hwModePrefix: "HW",
     hwColorTitle: "Hardware mode color",
     colorBalPrefix: "Color balance",
+    devBrightness: "Brightness",
     zonesSummary: (z, l) => `${z} zones · ${l} active LEDs`,
     tipTitle: "Vibe-Coding Tip",
     tip1: 'All animations live in <code class="mono">effects/</code> — one Python file per effect. Changes are hot-reloaded automatically within a second (or click <strong>Reload Effects</strong>).',
@@ -68,6 +69,7 @@ const I18N = {
     hwModePrefix: "HW",
     hwColorTitle: "Колір апаратного режиму",
     colorBalPrefix: "Баланс кольору",
+    devBrightness: "Яскравість",
     zonesSummary: (z, l) => `${z} зон · ${l} активних LED`,
     tipTitle: "Підказка для вайбкодингу",
     tip1: 'Усі анімації лежать у <code class="mono">effects/</code> — по одному Python-файлу на ефект. Зміни підхоплюються автоматично за секунду (або кнопкою <strong>Оновити ефекти</strong>).',
@@ -353,6 +355,30 @@ function renderDevices(s) {
       renderAll();
     });
     box.appendChild(head);
+
+    const devBriPct = Math.round((dev.brightness ?? 1.0) * 100);
+    const briRow = document.createElement("div");
+    briRow.className = "zone-row";
+    briRow.innerHTML = `
+      <div class="zone-row-top">
+        <span>${escapeHtml(t("devBrightness"))}</span>
+        <span class="mono muted dev-bri-val">${devBriPct}%</span>
+      </div>
+      <input type="range" min="0" max="100" step="2" value="${devBriPct}" />
+    `;
+    const devBriSlider = briRow.querySelector("input");
+    const devBriVal = briRow.querySelector(".dev-bri-val");
+    let devBriTimer = null;
+    devBriSlider.addEventListener("input", () => {
+      const pct = Number(devBriSlider.value);
+      devBriVal.textContent = `${pct}%`;
+      dev.brightness = pct / 100.0;
+      clearTimeout(devBriTimer);
+      devBriTimer = setTimeout(() => {
+        api("/api/device/brightness", "POST", { name: dev.name, brightness: dev.brightness }).catch(console.error);
+      }, 45);
+    });
+    box.appendChild(briRow);
 
     const advItems = [];
 

@@ -60,6 +60,11 @@ class RamBalanceSet(BaseModel):
     rgb: list[float]
 
 
+class DeviceBrightnessSet(BaseModel):
+    name: str
+    brightness: float
+
+
 class ZoneResize(BaseModel):
     dev_idx: int
     zone_idx: int
@@ -125,6 +130,12 @@ def set_device_mode(body: DeviceModeSet):
 @app.post("/api/ram/balance")
 def set_ram_balance(body: RamBalanceSet):
     engine.set_ram_balance(body.zone_name, body.rgb)
+    return {"ok": True}
+
+
+@app.post("/api/device/brightness")
+def set_device_brightness(body: DeviceBrightnessSet):
+    engine.set_device_brightness(body.name, body.brightness)
     return {"ok": True}
 
 
