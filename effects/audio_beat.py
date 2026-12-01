@@ -25,7 +25,7 @@ META = {
         {"key": "color_mid", "label": "Mid Color", "type": "color", "default": "#b300ff"},
         {"key": "color_peak", "label": "Peak / Beat Color", "type": "color", "default": "#ff006a"},
         {"key": "bg_level", "label": "Ambient Level", "type": "range", "min": 0.0, "max": 0.4, "step": 0.02, "default": 0.08},
-        {"key": "gain", "label": "Sensitivity", "type": "range", "min": 0.5, "max": 4.0, "step": 0.1, "default": 1.6},
+        {"key": "gain", "label": "Sensitivity", "type": "range", "min": 0.3, "max": 2.5, "step": 0.05, "default": 1.0},
         {"key": "decay", "label": "Decay Smoothness", "type": "range", "min": 1.0, "max": 10.0, "step": 0.5, "default": 2.8},
         {"key": "ram_eq", "label": "RAM Equalizer (Peak Hold)", "type": "toggle", "default": True},
         {"key": "ram_flip", "label": "Flip RAM Direction", "type": "toggle", "default": True},
@@ -101,7 +101,31 @@ def render(t, ctx, p):
     monitor_mode = p.get("monitor_mode", "center_eq")
     dt = max(0.001, min(0.1, ctx.dt))
 
-    raw_lvl = clamp(ctx.audio * gain)
+    # Adaptive dynamic-range normalization (AGC) so compressed music doesn't pin at 100%
+    raw_in = clamp(ctx.audio)
+    if raw_in < 0.015:
+        raw_lvl = 0.0
+        ctx.state["agc_floor"] = max(0.0, ctx.state.get("agc_floor", 0.0) - dt * 0.5)
+        ctx.state["agc_ceil"] = max(0.25, ctx.state.get("agc_ceil", 0.5) - dt * 0.3)
+    else:
+        floor = ctx.state.get("agc_floor", 0.05)
+        ceil = ctx.state.get("agc_ceil", 0.45)
+        if raw_in > ceil:
+            ceil += (raw_in - ceil) * min(1.0, dt * 8.0)
+        else:
+            ceil = max(0.22, ceil - dt * 0.18)
+
+        if raw_in < floor:
+            floor += (raw_in - floor) * min(1.0, dt * 3.0)
+        else:
+            # Slowly raise floor toward the sustained body of the track to expose beat transients
+            floor = min(ceil - 0.16, floor + (raw_in - floor) * min(1.0, dt * 0.45))
+
+        ctx.state["agc_floor"] = floor
+        ctx.state["agc_ceil"] = ceil
+        norm = clamp((raw_in - floor) / max(0.16, ceil - floor))
+        # Non-linear punch curve: normal body sits ~35-65%, beats punch to 90-100%
+        raw_lvl = clamp((norm ** 1.65) * gain)
 
     # Smooth attack & gentle decay envelope for fans (30-60 FPS without harsh strobe)
     env = ctx.state.get("env", 0.0)
