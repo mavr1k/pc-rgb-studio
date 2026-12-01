@@ -36,6 +36,8 @@ const I18N = {
     hwColorTitle: "Hardware mode color",
     colorBalPrefix: "Color balance",
     devBrightness: "Brightness",
+    syncBtn: "Sync",
+    syncTitle: "Reset to 100% (sync with Global Brightness)",
     zonesSummary: (z, l) => `${z} zones · ${l} active LEDs`,
     tipTitle: "Vibe-Coding Tip",
     tip1: 'All animations live in <code class="mono">effects/</code> — one Python file per effect. Changes are hot-reloaded automatically within a second (or click <strong>Reload Effects</strong>).',
@@ -70,6 +72,8 @@ const I18N = {
     hwColorTitle: "Колір апаратного режиму",
     colorBalPrefix: "Баланс кольору",
     devBrightness: "Яскравість",
+    syncBtn: "Sync",
+    syncTitle: "Скинути до 100% (синхронізувати із загальною яскравістю)",
     zonesSummary: (z, l) => `${z} зон · ${l} активних LED`,
     tipTitle: "Підказка для вайбкодингу",
     tip1: 'Усі анімації лежать у <code class="mono">effects/</code> — по одному Python-файлу на ефект. Зміни підхоплюються автоматично за секунду (або кнопкою <strong>Оновити ефекти</strong>).',
@@ -362,22 +366,29 @@ function renderDevices(s) {
     briRow.innerHTML = `
       <div class="zone-row-top">
         <span>${escapeHtml(t("devBrightness"))}</span>
-        <span class="mono muted dev-bri-val">${devBriPct}%</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="quick-size-btn dev-bri-sync" title="${escapeHtml(t("syncTitle"))}" style="${devBriPct === 100 ? "opacity:0.45;" : ""}">${escapeHtml(t("syncBtn"))}</button>
+          <span class="mono muted dev-bri-val">${devBriPct}%</span>
+        </div>
       </div>
       <input type="range" min="0" max="100" step="2" value="${devBriPct}" />
     `;
     const devBriSlider = briRow.querySelector("input");
     const devBriVal = briRow.querySelector(".dev-bri-val");
+    const devBriSync = briRow.querySelector(".dev-bri-sync");
     let devBriTimer = null;
-    devBriSlider.addEventListener("input", () => {
-      const pct = Number(devBriSlider.value);
+    const applyDevBri = (pct, immediate = false) => {
+      devBriSlider.value = pct;
       devBriVal.textContent = `${pct}%`;
+      devBriSync.style.opacity = pct === 100 ? "0.45" : "1";
       dev.brightness = pct / 100.0;
       clearTimeout(devBriTimer);
-      devBriTimer = setTimeout(() => {
-        api("/api/device/brightness", "POST", { name: dev.name, brightness: dev.brightness }).catch(console.error);
-      }, 45);
-    });
+      const send = () => api("/api/device/brightness", "POST", { name: dev.name, brightness: dev.brightness }).catch(console.error);
+      if (immediate) send();
+      else devBriTimer = setTimeout(send, 45);
+    };
+    devBriSlider.addEventListener("input", () => applyDevBri(Number(devBriSlider.value), false));
+    devBriSync.addEventListener("click", () => applyDevBri(100, true));
     box.appendChild(briRow);
 
     const advItems = [];
