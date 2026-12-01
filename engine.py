@@ -452,7 +452,7 @@ class RGBEngine:
             self.client.ensure_direct_mode(dev.index, force=True)
             return
         m = replace(target)
-        eff_bri = self.brightness * self.device_brightness.get(dev.name, 1.0)
+        eff_bri = self.device_brightness.get(dev.name, self.brightness)
         if m.brightness_max > m.brightness_min:
             m.brightness = int(round(m.brightness_min + eff_bri * (m.brightness_max - m.brightness_min)))
 
@@ -493,9 +493,12 @@ class RGBEngine:
             self._last_sent_frames.clear()
             self.save_config()
 
-    def set_device_brightness(self, dev_name: str, value: float) -> None:
+    def set_device_brightness(self, dev_name: str, value: Optional[float]) -> None:
         with self._lock:
-            self.device_brightness[dev_name] = max(0.0, min(1.0, float(value)))
+            if value is None:
+                self.device_brightness.pop(dev_name, None)
+            else:
+                self.device_brightness[dev_name] = max(0.0, min(1.0, float(value)))
             self._last_sent_frames.clear()
             self._last_gb_frames.clear()
             for dev in self.client.devices:
@@ -609,7 +612,7 @@ class RGBEngine:
                     "type": "Motherboard (D_LED1 + D_LED2)",
                     "is_smbus": False,
                     "enabled": self.enabled_devices.get(GB_DIRECT_NAME, True),
-                    "brightness": self.device_brightness.get(GB_DIRECT_NAME, 1.0),
+                    "brightness": self.device_brightness.get(GB_DIRECT_NAME, None),
                     "led_count": s1 + s2,
                     "zones": [
                         {
@@ -645,7 +648,7 @@ class RGBEngine:
                     "type": dev.type_name,
                     "is_smbus": dev.is_smbus,
                     "enabled": self.enabled_devices.get(dev.name, False),
-                    "brightness": self.device_brightness.get(dev.name, 1.0),
+                    "brightness": self.device_brightness.get(dev.name, None),
                     "active_hw_mode": self.device_modes.get(dev.name, "Direct"),
                     "hw_color": self.device_colors.get(dev.name, "#00e5ff"),
                     "modes": [m.name for m in dev.modes],
@@ -889,7 +892,8 @@ class RGBEngine:
                                     cols = list(cols) + [(0, 0, 0)] * (z.count - len(cols))
                                 elif len(cols) > z.count:
                                     cols = list(cols[: z.count])
-                                zone_colors[z.key] = apply_brightness(cols, self.brightness)
+                                eff_bri = self.device_brightness.get(z.device_name, self.brightness)
+                                zone_colors[z.key] = apply_brightness(cols, eff_bri)
                         except Exception as exc:
                             self.effect_error = f"{type(exc).__name__}: {exc}"
                             for z in active_zones:
@@ -909,9 +913,7 @@ class RGBEngine:
                     preview_zones = []
                     for z in active_zones:
                         cols = zone_colors[z.key]
-                        dev_bri = self.device_brightness.get(z.device_name, 1.0)
-                        if dev_bri < 0.999:
-                            cols = apply_brightness(cols, dev_bri)
+                        eff_bri = self.device_brightness.get(z.device_name, self.brightness)
                         if z.dev_idx == GB_DIRECT_DEV_IDX:
                             if self._last_gb_frames.get(z.zone_idx) != cols:
                                 if self.gb.set_strip(z.zone_idx, cols):
@@ -937,7 +939,7 @@ class RGBEngine:
                             if m_name != "Direct":
                                 hw_mode_label = m_name
                                 hw_rgb = hex_to_rgb(self.device_colors.get(z.device_name, "#00e5ff"))
-                                preview_cols = _hw_preview_colors(m_name, hw_rgb, z.count, now - t0, self.brightness * dev_bri)
+                                preview_cols = _hw_preview_colors(m_name, hw_rgb, z.count, now - t0, eff_bri)
 
                         preview_zones.append({
                             "key": z.key,

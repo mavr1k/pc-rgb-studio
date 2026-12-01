@@ -62,7 +62,7 @@ class RamBalanceSet(BaseModel):
 
 class DeviceBrightnessSet(BaseModel):
     name: str
-    brightness: float
+    brightness: Optional[float] = None
 
 
 class ZoneResize(BaseModel):

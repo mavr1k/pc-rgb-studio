@@ -360,35 +360,38 @@ function renderDevices(s) {
     });
     box.appendChild(head);
 
-    const devBriPct = Math.round((dev.brightness ?? 1.0) * 100);
+    const isSynced = dev.brightness === null || dev.brightness === undefined;
+    const devBriPct = Math.round((isSynced ? (s.brightness ?? 1.0) : dev.brightness) * 100);
     const briRow = document.createElement("div");
     briRow.className = "zone-row";
     briRow.innerHTML = `
       <div class="zone-row-top">
         <span>${escapeHtml(t("devBrightness"))}</span>
         <div style="display:flex;align-items:center;gap:6px;">
-          <button class="quick-size-btn dev-bri-sync" title="${escapeHtml(t("syncTitle"))}" style="${devBriPct === 100 ? "opacity:0.45;" : ""}">${escapeHtml(t("syncBtn"))}</button>
+          <button class="quick-size-btn dev-bri-sync" title="${escapeHtml(t("syncTitle"))}" style="${isSynced ? "opacity:0.45;" : ""}">${escapeHtml(t("syncBtn"))}</button>
           <span class="mono muted dev-bri-val">${devBriPct}%</span>
         </div>
       </div>
-      <input type="range" min="0" max="100" step="2" value="${devBriPct}" />
+      <input type="range" class="dev-bri-slider" data-dev="${escapeHtml(dev.name)}" min="0" max="100" step="2" value="${devBriPct}" />
     `;
     const devBriSlider = briRow.querySelector("input");
     const devBriVal = briRow.querySelector(".dev-bri-val");
     const devBriSync = briRow.querySelector(".dev-bri-sync");
     let devBriTimer = null;
-    const applyDevBri = (pct, immediate = false) => {
+    const applyDevBri = (valOrNull, immediate = false) => {
+      const synced = valOrNull === null;
+      const pct = synced ? Math.round((appState?.brightness ?? 1.0) * 100) : valOrNull;
       devBriSlider.value = pct;
       devBriVal.textContent = `${pct}%`;
-      devBriSync.style.opacity = pct === 100 ? "0.45" : "1";
-      dev.brightness = pct / 100.0;
+      devBriSync.style.opacity = synced ? "0.45" : "1";
+      dev.brightness = synced ? null : pct / 100.0;
       clearTimeout(devBriTimer);
       const send = () => api("/api/device/brightness", "POST", { name: dev.name, brightness: dev.brightness }).catch(console.error);
       if (immediate) send();
       else devBriTimer = setTimeout(send, 45);
     };
     devBriSlider.addEventListener("input", () => applyDevBri(Number(devBriSlider.value), false));
-    devBriSync.addEventListener("click", () => applyDevBri(100, true));
+    devBriSync.addEventListener("click", () => applyDevBri(null, true));
     box.appendChild(briRow);
 
     const advItems = [];
@@ -707,6 +710,19 @@ let masterTimer = null;
 $("brightnessSlider").addEventListener("input", (e) => {
   const pct = Number(e.target.value);
   $("brightnessVal").textContent = `${pct}%`;
+  if (appState) {
+    appState.brightness = pct / 100.0;
+    for (const dev of appState.devices || []) {
+      if (dev.brightness === null || dev.brightness === undefined) {
+        const sl = document.querySelector(`.dev-bri-slider[data-dev="${CSS.escape(dev.name)}"]`);
+        if (sl) {
+          sl.value = pct;
+          const lbl = sl.closest(".zone-row")?.querySelector(".dev-bri-val");
+          if (lbl) lbl.textContent = `${pct}%`;
+        }
+      }
+    }
+  }
   clearTimeout(masterTimer);
   masterTimer = setTimeout(() => {
     api("/api/master", "POST", { brightness: pct / 100.0 }).catch(console.error);
