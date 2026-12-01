@@ -2,6 +2,7 @@ let appState = null;
 let previewSocket = null;
 let paramTimers = {};
 let resizeTimers = {};
+const openAdvDevices = new Set();
 let lang = localStorage.getItem("pcrgb_lang") || "en";
 
 const $ = (id) => document.getElementById(id);
@@ -455,6 +456,15 @@ function renderDevices(s) {
         };
 
         numIn.addEventListener("input", () => scheduleResize(numIn.value, false));
+        numIn.addEventListener("keydown", (e) => {
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            const cur = parseInt(numIn.value, 10) || z.leds_min;
+            const next = Math.max(z.leds_min, Math.min(z.leds_max, cur + (e.key === "ArrowUp" ? 1 : -1)));
+            numIn.value = next;
+            scheduleResize(next, false);
+          }
+        });
         ctrl.querySelectorAll(".quick-size-btn").forEach((b) => {
           b.addEventListener("click", () => {
             numIn.value = b.dataset.n;
@@ -505,6 +515,11 @@ function renderDevices(s) {
     if (advItems.length > 0) {
       const details = document.createElement("details");
       details.className = "adv-details";
+      if (openAdvDevices.has(dev.name)) details.open = true;
+      details.addEventListener("toggle", () => {
+        if (details.open) openAdvDevices.add(dev.name);
+        else openAdvDevices.delete(dev.name);
+      });
       const sum = document.createElement("summary");
       sum.textContent = t("advSettings");
       details.appendChild(sum);
