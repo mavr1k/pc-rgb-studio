@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PC-RGB Studio</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot" id="brandDot"></div>
+        <div>
+          <h1>PC-RGB Studio</h1>
+          <div class="subtitle">OpenRGB SDK · Hot-Reload движок эффектов</div>
+        </div>
+      </div>
+
+      <div class="status-pills">
+        <span class="pill" id="connPill">Подключение…</span>
+        <span class="pill mono" id="cpuPill">CPU --%</span>
+        <span class="pill mono" id="ramPill">RAM --%</span>
+        <span class="pill mono" id="fpsPill">-- FPS</span>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn ghost" id="reloadBtn" title="Перезагрузить файлы эффектов из папки effects/">
+          ↻ Reload эффектов
+        </button>
+        <button class="btn power on" id="powerBtn">● Свет ВКЛ</button>
+      </div>
+    </header>
+
+    <section class="card preview-card">
+      <div class="card-head">
+        <h2>Живой предпросмотр корпуса</h2>
+        <span class="muted" id="ledSummary">Загрузка зон…</span>
+      </div>
+      <div class="preview-stage" id="previewStage"></div>
+      <div class="error-banner hidden" id="errorBanner"></div>
+    </section>
+
+    <section class="card presets-card">
+      <div class="card-head">
+        <h2>Пресеты</h2>
+        <div class="preset-save-row">
+          <input type="text" id="presetNameInput" placeholder="Название нового пресета…" />
+          <button class="btn accent" id="savePresetBtn">+ Сохранить текущий</button>
+        </div>
+      </div>
+      <div class="presets-bar" id="presetsBar"></div>
+    </section>
+
+    <main class="grid">
+      <div class="col-main">
+        <section class="card">
+          <div class="card-head">
+            <h2>Мастер-контроль</h2>
+          </div>
+          <div class="master-controls">
+            <div class="control-row">
+              <div class="control-label">
+                <span>Общая яркость</span>
+                <strong class="mono" id="brightnessVal">85%</strong>
+              </div>
+              <input type="range" id="brightnessSlider" min="0" max="100" step="1" value="85" />
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Эффекты</h2>
+            <span class="muted mono">effects/*.py</span>
+          </div>
+          <div class="effects-grid" id="effectsGrid"></div>
+        </section>
+
+        <section class="card" id="paramsCard">
+          <div class="card-head">
+            <div>
+              <h2 id="paramsTitle">Параметры эффекта</h2>
+              <div class="muted" id="paramsDesc"></div>
+            </div>
+            <span class="file-badge mono" id="paramsFile"></span>
+          </div>
+          <div class="params-grid" id="paramsGrid"></div>
+        </section>
+      </div>
+
+      <aside class="col-side">
+        <section class="card">
+          <div class="card-head">
+            <h2>Устройства и зоны</h2>
+            <button class="btn small ghost" id="reconnectBtn">Переподключить</button>
+          </div>
+          <div class="devices-list" id="devicesList"></div>
+        </section>
+
+        <section class="card tip-card">
+          <h3>Подсказка по вайбкодингу</h3>
+          <p>
+            Все анимации лежат в папке <code class="mono">effects/</code> — по одному Python-файлу на эффект.
+            Изменения подхватываются автоматически через секунду (или кнопкой <strong>Reload</strong>).
+          </p>
+          <p>
+            Если на кулерах светится не вся лента или лишние диоды — поменяй размер зоны <strong>D_LED</strong>
+            справа и включи эффект <strong>«Калибровка диодов»</strong>.
+          </p>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="/static/app.js?v=8"></script>
+</body>
+</html>

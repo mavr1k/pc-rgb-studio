@@ -1,0 +1,83 @@
+[
+  {
+    "id": "cyberpunk",
+    "name": "Киберпанк",
+    "effect": "cyber_wave",
+    "brightness": 0.85,
+    "params": {
+      "color1": "#00f0ff",
+      "color2": "#9d00ff",
+      "color3": "#ff006e",
+      "speed": 0.45,
+      "density": 1.0,
+      "ram_offset": 0.25,
+      "reverse": false
+    }
+  },
+  {
+    "id": "aurora",
+    "name": "Северное сияние",
+    "effect": "plasma",
+    "brightness": 0.8,
+    "params": {
+      "color1": "#00ff9d",
+      "color2": "#0088ff",
+      "color3": "#8b1dff",
+      "color4": "#0a1633",
+      "speed": 0.55,
+      "scale": 1.6
+    }
+  },
+  {
+    "id": "warm_amber",
+    "name": "Тёплый уют",
+    "effect": "breathing",
+    "brightness": 0.65,
+    "params": {
+      "color1": "#ff7b00",
+      "color2": "#ff2e00",
+      "speed": 0.25,
+      "min_level": 0.25,
+      "phase_split": true
+    }
+  },
+  {
+    "id": "ice_comet",
+    "name": "Ледяная комета",
+    "effect": "comet",
+    "brightness": 0.85,
+    "params": {
+      "head_color": "#66f7ff",
+      "bg_color": "#061129",
+      "speed": 0.65,
+      "tail": 0.4,
+      "count": 2,
+      "bounce": false
+    }
+  },
+  {
+    "id": "telemetry",
+    "name": "Нагрузка CPU/RAM",
+    "effect": "system_pulse",
+    "brightness": 0.8,
+    "params": {
+      "idle_color": "#00e6a8",
+      "mid_color": "#ffae00",
+      "hot_color": "#ff1e42",
+      "ram_meter": true,
+      "pulse": true
+    }
+  },
+  {
+    "id": "night_stars",
+    "name": "Ночной космос",
+    "effect": "sparkle",
+    "brightness": 0.45,
+    "params": {
+      "base_color": "#090f24",
+      "spark_color": "#a8e6ff",
+      "density": 0.9,
+      "decay": 1.8
+    }
+  }
+]
