@@ -651,6 +651,22 @@ input[type="color"] {
   margin-bottom: 6px;
 }
 
+.adv-details > summary:focus {
+  outline: none;
+}
+
+.adv-details > summary:focus-visible {
+  outline: 1px solid var(--accent);
+  border-radius: 6px;
+}
+
+.adv-details select {
+  max-width: 230px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .tip-card h3 {
   margin: 0 0 8px;
   font-size: 0.92rem;
