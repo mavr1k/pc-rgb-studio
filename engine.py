@@ -162,15 +162,35 @@ def _hw_preview_colors(mode_name: str, rgb: RGB, n: int, t: float, brightness: f
     m = mode_name.lower()
     if m == "off":
         return [(0, 0, 0)] * n
-    if any(k in m for k in ("rainbow", "prism", "spectrum", "jrainbow", "color cycle", "color shift")):
+    if m == "static":
+        cols = [rgb] * n
+    elif "flame" in m:
+        cols = [hsv(0.02 + 0.08 * (0.5 + 0.5 * math.sin(t * 4.5 + i * 0.9)), 1.0, 0.55 + 0.45 * math.cos(t * 3.1 + i)) for i in range(n)]
+    elif any(k in m for k in ("rainbow", "prism", "spectrum", "jrainbow", "color cycle", "color shift", "color wave", "color ring", "planetary")):
         cols = [hsv((i / max(1, n)) - t * 0.35, 1.0, 1.0) for i in range(n)]
-    elif any(k in m for k in ("breath", "pulse", "twilight")):
+    elif "double" in m and "meteor" in m:
+        p1, p2 = (t * 0.7) % 1.0, (t * 0.7 + 0.5) % 1.0
+        cols = []
+        for i in range(n):
+            u = i / max(1, n)
+            d1, d2 = (p1 - u) % 1.0, (p2 - u) % 1.0
+            l1 = (1.0 - d1 / 0.35) ** 2.0 if d1 < 0.35 else 0.0
+            l2 = (1.0 - d2 / 0.35) ** 2.0 if d2 < 0.35 else 0.0
+            cols.append(scale(rgb, max(0.08, l1, l2)))
+    elif any(k in m for k in ("rain", "water drop", "firework", "random")):
+        cols = []
+        for i in range(n):
+            spark = (math.sin(t * 5.0 + i * 2.3) * 0.5 + 0.5) ** 3.0
+            cols.append(hsv((i * 0.17 + t * 0.15) % 1.0, 0.85, 0.15 + 0.85 * spark) if "firework" in m or "random" in m else scale(rgb, 0.12 + 0.88 * spark))
+    elif any(k in m for k in ("breath", "pulse", "twilight", "energy", "dynamic")):
         lvl = 0.2 + 0.8 * (0.5 - 0.5 * math.cos(t * 2.2))
-        cols = [scale(rgb, lvl)] * n
+        col = hsv((t * 0.12) % 1.0, 1.0, 1.0) if "dynamic" in m or "twilight" in m else rgb
+        cols = [scale(col, lvl)] * n
     elif any(k in m for k in ("flash", "lightning", "blink")):
-        lvl = 1.0 if (t * 2.5) % 1.0 < 0.28 else 0.08
+        cyc = (t * 2.5) % 1.0
+        lvl = 1.0 if (cyc < 0.2 or ("double" in m and 0.3 < cyc < 0.48)) else 0.08
         cols = [scale(rgb, lvl)] * n
-    elif any(k in m for k in ("comet", "meteor", "scanner", "visor", "slide", "slither", "marquee", "wave")):
+    elif any(k in m for k in ("comet", "meteor", "scanner", "visor", "slide", "slither", "marquee", "wave", "wind", "teleport", "rhythm", "voltage", "fury", "clock")):
         pos = (t * 0.7) % 1.0
         cols = []
         for i in range(n):
@@ -178,7 +198,7 @@ def _hw_preview_colors(mode_name: str, rgb: RGB, n: int, t: float, brightness: f
             lvl = max(0.08, (1.0 - dist / 0.45) ** 2.0) if dist < 0.45 else 0.08
             cols.append(scale(rgb, lvl))
     else:
-        cols = [rgb] * n
+        cols = [scale(rgb, 0.5 + 0.5 * math.sin(t * 2.0 + i * 0.4)) for i in range(n)]
     return apply_brightness(cols, brightness)
 
 
