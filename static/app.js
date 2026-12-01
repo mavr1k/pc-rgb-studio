@@ -372,31 +372,44 @@ function renderDevices(s) {
         <div class="zone-row-top">
           <span>${escapeHtml(t("ctrlMode"))}</span>
           <div style="display:flex;align-items:center;gap:6px;">
-            ${supportsColor ? `<input type="color" class="hw-color-picker" value="${escapeHtml(curColor)}" title="${escapeHtml(t("hwColorTitle"))}" style="width:32px;height:26px;" />` : ""}
+            <input type="color" class="hw-color-picker" value="${escapeHtml(curColor)}" title="${escapeHtml(t("hwColorTitle"))}" style="width:32px;height:26px;${supportsColor ? "" : "display:none;"}" />
             <select style="max-width:205px">${opts}</select>
           </div>
         </div>
       `;
       const selEl = mrow.querySelector("select");
-      selEl.addEventListener("change", async (e) => {
-        appState = await api("/api/device/mode", "POST", {
-          name: dev.name,
-          mode: e.target.value,
-          color: curColor,
-        });
-        renderAll();
-      });
       const colEl = mrow.querySelector(".hw-color-picker");
-      if (colEl) {
-        colEl.addEventListener("change", async (e) => {
+      let modeTimer = null;
+      selEl.addEventListener("change", () => {
+        const chosenMode = selEl.value;
+        dev.active_hw_mode = chosenMode;
+        const canColor = (dev.color_modes || []).includes(chosenMode);
+        colEl.style.display = canColor ? "" : "none";
+        clearTimeout(modeTimer);
+        modeTimer = setTimeout(async () => {
+          try {
+            appState = await api("/api/device/mode", "POST", {
+              name: dev.name,
+              mode: chosenMode,
+              color: colEl.value,
+            });
+          } catch (err) {
+            console.error(err);
+          }
+        }, 120);
+      });
+      colEl.addEventListener("change", async () => {
+        dev.hw_color = colEl.value;
+        try {
           appState = await api("/api/device/mode", "POST", {
             name: dev.name,
             mode: selEl.value,
-            color: e.target.value,
+            color: colEl.value,
           });
-          renderAll();
-        });
-      }
+        } catch (err) {
+          console.error(err);
+        }
+      });
       advItems.push(mrow);
     }
 
@@ -558,7 +571,7 @@ function updatePreview(frame) {
   const totalLeds = zones.reduce((acc, z) => acc + z.colors.length, 0);
   $("ledSummary").textContent = t("zonesSummary")(zones.length, totalLeds);
 
-  const sig = zones.map((z) => `${z.key}:${z.colors.length}`).join("|");
+  const sig = zones.map((z) => `${z.key}:${z.colors.length}:${z.hw_mode || ""}`).join("|");
   const stage = $("previewStage");
 
   if (sig !== cachedZoneKeys) {
@@ -569,10 +582,11 @@ function updatePreview(frame) {
       const isWide = z.colors.length > 20;
       box.className = `zone-preview${isWide ? " wide" : ""}${z.role === "ram" ? " ram-zone" : ""}`;
       box.dataset.key = z.key;
+      const hwTag = z.hw_mode ? ` · HW: ${escapeHtml(z.hw_mode)}` : "";
       box.innerHTML = `
         <div class="zone-preview-head">
           <strong>${escapeHtml(trZone(z.name))}</strong>
-          <span class="mono">${z.colors.length} LED</span>
+          <span class="mono">${z.colors.length} LED${hwTag}</span>
         </div>
         <div class="led-strip"></div>
       `;

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from audio_meter import AudioPeakMeter
-from color_utils import RGB, apply_brightness, hex_to_rgb
+from color_utils import RGB, apply_brightness, hex_to_rgb, hsv, scale
 from effects_loader import EffectsLoader
 from gigabyte_it5702 import GigabyteIT5702
 from openrgb_client import DeviceInfo, OpenRGBClient
@@ -154,6 +154,32 @@ def _classify_role(dev: DeviceInfo, zone_name: str) -> str:
     if dev.device_type == 0:
         return "board"
     return "other"
+
+
+def _hw_preview_colors(mode_name: str, rgb: RGB, n: int, t: float, brightness: float) -> List[RGB]:
+    """Generate a live visual approximation for autonomous hardware modes in the web preview."""
+    import math
+    m = mode_name.lower()
+    if m == "off":
+        return [(0, 0, 0)] * n
+    if any(k in m for k in ("rainbow", "prism", "spectrum", "jrainbow", "color cycle", "color shift")):
+        cols = [hsv((i / max(1, n)) - t * 0.35, 1.0, 1.0) for i in range(n)]
+    elif any(k in m for k in ("breath", "pulse", "twilight")):
+        lvl = 0.2 + 0.8 * (0.5 - 0.5 * math.cos(t * 2.2))
+        cols = [scale(rgb, lvl)] * n
+    elif any(k in m for k in ("flash", "lightning", "blink")):
+        lvl = 1.0 if (t * 2.5) % 1.0 < 0.28 else 0.08
+        cols = [scale(rgb, lvl)] * n
+    elif any(k in m for k in ("comet", "meteor", "scanner", "visor", "slide", "slither", "marquee", "wave")):
+        pos = (t * 0.7) % 1.0
+        cols = []
+        for i in range(n):
+            dist = (pos - (i / max(1, n))) % 1.0
+            lvl = max(0.08, (1.0 - dist / 0.45) ** 2.0) if dist < 0.45 else 0.08
+            cols.append(scale(rgb, lvl))
+    else:
+        cols = [rgb] * n
+    return apply_brightness(cols, brightness)
 
 
 class RGBEngine:
@@ -863,12 +889,22 @@ class RGBEngine:
                                 end = min(len(buf), z.led_offset + z.count)
                                 buf[z.led_offset : end] = hw_cols[: end - z.led_offset]
 
+                        preview_cols = cols
+                        hw_mode_label = None
+                        if self.power and z.dev_idx != GB_DIRECT_DEV_IDX:
+                            m_name = self.device_modes.get(z.device_name, "Direct")
+                            if m_name != "Direct":
+                                hw_mode_label = m_name
+                                hw_rgb = hex_to_rgb(self.device_colors.get(z.device_name, "#00e5ff"))
+                                preview_cols = _hw_preview_colors(m_name, hw_rgb, z.count, now - t0, self.brightness)
+
                         preview_zones.append({
                             "key": z.key,
                             "device": z.device_name,
                             "name": z.name,
                             "role": z.role,
-                            "colors": [[r, g, b] for (r, g, b) in cols],
+                            "hw_mode": hw_mode_label,
+                            "colors": [[r, g, b] for (r, g, b) in preview_cols],
                         })
 
                     self.latest_preview = {
