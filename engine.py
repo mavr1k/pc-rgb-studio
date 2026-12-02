@@ -211,7 +211,7 @@ class RGBEngine:
         self.telemetry = TelemetryMonitor()
         self.screen = ScreenSampler(segments=24, smooth=0.35)
         self.loader = EffectsLoader(EFFECTS_DIR)
-        self.ble = BLEStripController(address="74:4D:BD:FA:0D:A5", name="LotusLamp X (BLE)", channel_order="GBR")
+        self.ble = BLEStripController(address="be:32:03:8d:d5:48", name="ELK-BLEDOB (LotusLamp X)")
 
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
@@ -234,7 +234,7 @@ class RGBEngine:
         self.ram_balance: Dict[str, List[float]] = {}
         self.zone_sizes: Dict[str, int] = {}
         self.audio_exclude_devices: List[str] = ["arctis"]
-        self.ble_enabled: bool = False
+        self.ble_enabled: bool = True
 
         self.actual_fps: float = 0.0
         self.latest_preview: Dict[str, Any] = {"zones": [], "cpu": 0.0, "ram": 0.0, "gpu_temp": None}
@@ -271,7 +271,7 @@ class RGBEngine:
             self.zone_sizes = dict(data.get("zone_sizes", {}))
             if "audio_exclude_devices" in data:
                 self.audio_exclude_devices = list(data["audio_exclude_devices"])
-            self.ble_enabled = bool(data.get("ble_enabled", False))
+            self.ble_enabled = bool(data.get("ble_enabled", True))
         except Exception:
             pass
 
