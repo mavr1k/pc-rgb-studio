@@ -1,4 +1,5 @@
 """Glowing comet / meteor racing through every zone with a smooth tail."""
+import math
 from color_utils import add_rgb, hex_to_rgb, scale
 
 META = {
@@ -37,6 +38,11 @@ def render(t, ctx, p):
     out = {}
     for z_i, zone in enumerate(ctx.zones):
         n = max(1, zone.count)
+        if zone.role == "strip":
+            # Smooth ambient pulse in comet colors for 1-zone LED strip
+            lvl = 0.25 + 0.75 * (0.5 + 0.5 * math.sin(t * speed * math.pi * 2.0))
+            out[zone.key] = [add_rgb(bg, scale(head, lvl))] * n
+            continue
         phase_z = 0 if zone.role == "ram" else z_i
         colors = []
         for i in range(n):

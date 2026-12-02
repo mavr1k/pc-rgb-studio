@@ -1,4 +1,5 @@
 """Ambient glow with gentle randomly twinkling starlight sparks."""
+import math
 import random
 from color_utils import add_rgb, hex_to_rgb, scale
 
@@ -34,6 +35,10 @@ def render(t, ctx, p):
     out = {}
     for zone in ctx.zones:
         n = max(1, zone.count)
+        if zone.role == "strip":
+            glow = 0.2 + 0.4 * (0.5 + 0.5 * math.sin(t * 0.9))
+            out[zone.key] = [add_rgb(base, scale(spark, glow))] * n
+            continue
         arr = sparks.get(zone.key)
         if arr is None or len(arr) != n:
             arr = [0.0] * n

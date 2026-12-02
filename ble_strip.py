@@ -25,7 +25,7 @@ class BLEStripController:
         self,
         address: str = LAMP_MAC,
         name: str = "ELK-BLEDOB (LotusLamp X)",
-        min_interval: float = 0.08,
+        min_interval: float = 0.11,
     ) -> None:
         self.address = address.lower()
         self.name = name

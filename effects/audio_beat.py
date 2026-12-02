@@ -222,6 +222,16 @@ def render(t, ctx, p):
             out[zone.key] = _render_vu_bar(n, ram_env, ram_peak, palette, bg_col, flip=ram_flip)
             continue
 
+        if zone.role == "strip":
+            # Smooth ambient response for single-color BLE LED strip (avoids strobe & OFF/ON flicker)
+            strip_lvl = ctx.state.get("strip_lvl", env)
+            strip_lvl += (env - strip_lvl) * min(1.0, dt * 5.0)
+            ctx.state["strip_lvl"] = strip_lvl
+            strip_col = sample_gradient(palette, clamp(strip_lvl * 0.9), wrap=False)
+            strip_amp = clamp(max(0.18, bg_lvl + 0.82 * strip_lvl), 0.18, 1.0)
+            out[zone.key] = [scale(strip_col, strip_amp)] * n
+            continue
+
         if zone.role == "monitor" and monitor_mode != "follow_fans":
             if monitor_mode == "center_eq":
                 out[zone.key] = _render_center_eq(n, env, fan_peak, palette, bg_col)
